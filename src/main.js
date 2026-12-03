@@ -264,7 +264,7 @@ const ZONE_LENGTH = 1500;
 const DISTRICTS = ["Sunset Sound", "Redrock Pass", "Midnight Mile", "Alpine Dawn"]; // Astra's four districts, one per zone
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
-  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false,
+  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false, gravelT: 0,
   mission: null, missionValue: 0, missionDoneT: 0,
 };
 const MISSIONS = [
@@ -319,7 +319,7 @@ function fireNitro() {
 }
 function resetRunState() {
   Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.75, nitroOn: false, coins: 0, coinStreak: 0,
-    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false });
+    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false, gravelT: 0 });
   gates.setBest(road, savedBestDistance);
   nextMission();
   pickups.reset();
@@ -469,6 +469,12 @@ function gameplayStep(dt, result) {
     }
   }
   if (run.graceT > 0) run.graceT -= dt;
+  // Astra's car.js raises state.gravel when the car is deep in the shoulder and about to bog down.
+  if (run.gravelT > 0) run.gravelT -= dt;
+  if (state.gravel > 0.1 && run.gravelT <= 0) {
+    run.gravelT = 2.5;
+    call("HUD popup", hud, "popup", ["OFF ROAD", "steer back onto the road", "#ff5a3c", 0]);
+  }
 
   // Very first run only: if a new player is about to rear-end a car, fire nitro for them once.
   // Everyone gets the smash in their first few seconds and learns what the button does.
