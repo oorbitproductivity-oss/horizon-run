@@ -325,9 +325,15 @@ function buildCarModel() {
   const jets = new THREE.Group();
   const nozzle = new THREE.ConeGeometry(1, 1, 8, 1, true)
     .translate(0, 0.5, 0).rotateX(Math.PI / 2);
+  const heat = new Float32Array(nozzle.attributes.position.count * 4);
+  for (let i = 0; i < nozzle.attributes.position.count; i++) {
+    const tip = nozzle.attributes.position.getZ(i);
+    heat.set([1 - .93 * tip, 1 - .76 * tip, 1 - .36 * tip, 1 - tip], i * 4);
+  }
+  nozzle.setAttribute("color", new THREE.BufferAttribute(heat, 4));
   const flame = (color) => new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
-    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    color, vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false,
+    blending: THREE.AdditiveBlending,
   });
   const blue = flame(0x24adff), hot = flame(0xc9ffff);
   for (const side of [-1, 1]) {

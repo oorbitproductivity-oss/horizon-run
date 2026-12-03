@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { createLandmarks, districtAt, inlet } from "./astro-route.js";
 import { createInletWater, updateSky } from "./astro-light.js";
-import { mesa, cactus, tower } from "./astro-biomes.js";
+import { mesa, cactus, tower, bendMarker, frostPine } from "./astro-biomes.js";
 
 const SUN_DIR = new THREE.Vector3(-0.07, 0.085, -1).normalize();
 const FOG_COLOR = 0xd9766a;
@@ -305,7 +305,7 @@ export function createWorld(scene, renderer, camera) {
       const n = first + j, z = -n * ROW_GAP;
       const road = roadAt(z);
       // without the real road we can't know the hills ahead, so stay well underneath
-      const base = road.y - (real ? 0.35 : 9);
+      const base = road.y - (real ? 0.075 : 9);
       const channel = inlet(-z);
       const palette = land[districtAt(-z)];
       grassA.copy(palette[0]); grassB.copy(palette[1]); verge.copy(palette[2]);
@@ -344,14 +344,14 @@ export function createWorld(scene, renderer, camera) {
   }
 
   // Road centre at z. Uses window.__road when main.js shares it, otherwise guesses from the car.
-  const info = { x: 0, y: 0, heading: 0, width: 14 };
+  const info = { x: 0, y: 0, heading: 0, width: 14, turn: 0 };
   function roadAt(z) {
     const road = globalThis.__road;
     if (road && road.getInfo) {
       const r = road.getInfo(z);
-      info.x = r.x; info.y = r.y; info.heading = r.heading || 0; info.width = r.width || 14;
+      info.x = r.x; info.y = r.y; info.heading = r.heading || 0; info.width = r.width || 14; info.turn = r.turn || 0;
     } else {
-      info.x = 0; info.y = 0; info.heading = 0; info.width = 14;
+      info.x = 0; info.y = 0; info.heading = 0; info.width = 14; info.turn = 0;
     }
     return info;
   }
@@ -379,13 +379,27 @@ export function createWorld(scene, renderer, camera) {
   const scatterLayer = (geo, count, spacing, seed, minDist, spread, minS, maxS, sink, districts = 15) =>
     addLayer(geo, count, spacing, (mesh, i, n) => scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink, districts), districts);
 
-  scatterLayer(pineGeo(), 140, 4.3, 101, 14, 75, 0.7, 1.7, 0.15, 9);
+  scatterLayer(pineGeo(), 140, 4.3, 101, 14, 75, 0.7, 1.7, 0.15, 1);
+  scatterLayer(frostPine(merge), 110, 5.5, 561, 14, 78, 0.8, 1.7, 0.1, 8);
   scatterLayer(oakGeo(), 64, 9, 202, 14, 60, 0.7, 1.35, 0.15, 1);
   scatterLayer(rockGeo(), 90, 6.2, 303, 13.5, 40, 0.35, 1.9, 0.25, 11);
   scatterLayer(grassGeo(), 240, 2.4, 404, 12.2, 22, 0.6, 1.4, 0.05, 11);
   scatterLayer(mesa(merge), 26, 23, 510, 34, 86, 0.85, 2, 0.01, 2);
   scatterLayer(cactus(merge), 56, 10.8, 602, 14.5, 29, 0.7, 1.5, 0.07, 2);
   scatterLayer(tower(merge), 48, 12.5, 703, 26, 72, 0.78, 2.2, 0.02, 4);
+
+  // Only sign the stronger bends. Three successive markers make the bend
+  // legible from far back without turning every straight into a picket fence.
+  addLayer(bendMarker(merge), 26, 23, (mesh, i, n) => {
+    const z = -n * 23, road = roadAt(z);
+    const sign = road.turn >= 0 ? 1 : -1;
+    const show = Math.abs(road.turn) > 0.00245 && inlet(-z) < .1;
+    dummy.position.set(road.x - sign * 11.6, road.y - (show ? 0 : 140), z);
+    dummy.rotation.set(0, road.heading + (sign < 0 ? Math.PI : 0), 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
 
   // street lamps, alternating sides
   const LAMPS = 18, LAMP_GAP = 34;
@@ -406,7 +420,7 @@ export function createWorld(scene, renderer, camera) {
     const side = n & 1 ? -1 : 1;
     const z = -n * LAMP_GAP;
     const road = roadAt(z);
-    const off = Math.max(10.2, road.width / 2 + 3.2);
+    const off = Math.max(12.1, road.width / 2 + 5.1);
     const x = road.x + side * off;
     dummy.position.set(x, road.y, z);
     dummy.rotation.set(0, side > 0 ? 0 : Math.PI, 0);

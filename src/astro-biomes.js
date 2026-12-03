@@ -53,3 +53,28 @@ export function tower(merge) {
   }
   return merge(parts);
 }
+
+export function bendMarker(merge) {
+  const bar = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const parts = [
+    [bar(.13, 1.65, .13, 0, .66, 0), 0x7d777a],
+    [bar(1.7, .97, .08, 0, 1.55, 0), 0x292f3b],
+    [bar(1.7, .06, .09, 0, 2.01, 0), 0xf1ce8b],
+  ];
+  for (const x of [-.50, .23]) for (const sign of [-1, 1]) {
+    const g = new THREE.BoxGeometry(.52, .15, .10)
+      .rotateZ(-sign * .69).translate(x + .14, 1.55 + sign * .15, 0);
+    parts.push([g, 0xffc364]);
+  }
+  return merge(parts);
+}
+
+export function frostPine(merge) {
+  const parts = [[new THREE.CylinderGeometry(.24, .38, 2.5, 6).translate(0, .85, 0), 0x514342]];
+  for (let i = 0; i < 3; i++) {
+    const r = 2.15 - i * .45, h = 3.35 - i * .3, y = 2.65 + i * 1.47;
+    parts.push([new THREE.ConeGeometry(r, h, 7).translate(0, y, 0), 0x3c6564]);
+    parts.push([new THREE.ConeGeometry(r * .83, h * .78, 7).translate(0, y + h * .15, 0), 0xc3d5ca]);
+  }
+  return merge(parts);
+}
