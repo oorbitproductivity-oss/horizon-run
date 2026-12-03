@@ -530,6 +530,7 @@ export function createCar(scene) {
     lateral: 0,
     boost: false,
     slip: 0,
+    gravel: 0,
     crashed: false,
   };
 
@@ -542,6 +543,7 @@ export function createCar(scene) {
   let roadPitch = 0;        // Smoothed slope pitch from road hills
   let brakeIntensity = 0;   // 0..1 brake light flare
   let rumblePhase = 0;      // Suspension vibration clock
+  let timeInRunoff = 0;
 
   function syncVisuals(dt, roadYaw, targetRoadPitch, accelNorm, offRoadAmount, braking) {
     // Smooth hill pitch so transitions over crests/dips feel plush
@@ -629,6 +631,11 @@ export function createCar(scene) {
     // Detect off-road (grass) fraction: 0 = on asphalt, 1 = fully on grass
     const absLat = Math.abs(state.lateral);
     const offRoadAmount = Math.max(0, Math.min(1, (absLat - asphaltLimit) / 1.35));
+    // Let a scrape use the shoulder to recover, but don't make it a permanent
+    // fourth lane outside traffic. Steering back in still works at zero speed.
+    const deep = absLat > roadHalf + 0.4;
+    timeInRunoff = deep ? Math.min(4, timeInRunoff + step) : 0;
+    state.gravel = THREE.MathUtils.smoothstep(timeInRunoff, 1.1, 3.8);
 
     // --- Longitudinal Physics (Acceleration Curve, Braking, Grass Drag) ---
     const braking = Boolean(inp.down);
@@ -638,7 +645,7 @@ export function createCar(scene) {
 
     if (accelerating) {
       const top = state.boost ? BOOST_SPEED : MAX_SPEED;
-      const effectiveMax = top - offRoadAmount * (top - OFFROAD_MAX_SPEED);
+      const effectiveMax = (top - offRoadAmount * (top - OFFROAD_MAX_SPEED)) * (1 - state.gravel);
       // Punchy low-end torque that tapers smoothly near top speed
       const torqueCurve = Math.max(0.18, 1.0 - 0.72 * speed01 * speed01);
       const accel = (BASE_ACCEL * torqueCurve + (state.boost ? 49 : 0)) * (1 - 0.42 * offRoadAmount);
@@ -665,7 +672,8 @@ export function createCar(scene) {
     // Compute road tangent & curvature before advancing so cornering feels connected
     const centrifugalPush = THREE.MathUtils.clamp(-(rCenter.turn || 0) * state.speed ** 2 * 0.065, -1.15, 1.15);
 
-    const lowSpeedFactor = Math.min(1, state.speed / 7.5);
+    const steeringBack = accelerating && absLat > asphaltLimit && rawSteer * state.lateral < 0;
+    const lowSpeedFactor = Math.max(steeringBack ? 0.57 : 0, Math.min(1, state.speed / 7.5));
     const gripFactor = 1.0 - 0.32 * offRoadAmount;
     const flick = rawSteer * latVel < -3.2;
     const slide = (flick || (braking && rawSteer)) && state.speed > 26 && offRoadAmount < 0.35;
@@ -714,6 +722,7 @@ export function createCar(scene) {
     state.lateral = 0;
     state.boost = false;
     state.slip = 0;
+    state.gravel = timeInRunoff = 0;
     marks.reset();
     model.jets.visible = false;
     state.crashed = false;
