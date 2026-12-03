@@ -485,6 +485,7 @@ export function createHud(root) {
         <div class="hr-stat"><div class="hr-label">Missions</div><div class="hr-num">${st.missions || 0}</div></div>
       </div>
       <div class="hr-table">${rows}</div>
+      ${st.goal ? `<div class="hr-label">${st.goal}</div>` : ``}
       <div class="hr-cta">${isTouch ? "Tap to go again" : "Press Space to go again"}</div>`;
     renderGarage(st.coins || 0);
     card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";

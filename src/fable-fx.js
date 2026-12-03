@@ -221,7 +221,7 @@ export function createGates(scene) {
     const c = document.createElement("canvas");
     c.width = 512; c.height = 128;
     const g = c.getContext("2d");
-    g.font = "900 italic 76px system-ui,Segoe UI,Arial,sans-serif";
+    g.font = "900 italic 60px system-ui,Segoe UI,Arial,sans-serif";
     g.textAlign = "center"; g.textBaseline = "middle";
     g.shadowColor = color; g.shadowBlur = 24;
     g.fillStyle = "#fff";
@@ -260,10 +260,10 @@ export function createGates(scene) {
   }
   return {
     // zone = the zone the player is in now; the arch stands at the start of the next one.
-    update(road, zone, zoneLength, time) {
+    update(road, zone, zoneLength, time, names) {
       if (zone !== archZone) {
         archZone = zone;
-        archLabel.userData.draw("ZONE " + (zone + 1));
+        archLabel.userData.draw(names ? names[zone % names.length].toUpperCase() : "ZONE " + (zone + 1));
         put(arch, road, -zone * zoneLength);
         arch.visible = true;
       }

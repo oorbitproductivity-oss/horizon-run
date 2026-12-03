@@ -259,9 +259,9 @@ let runsPlayed = 0;
 try { runsPlayed = parseInt(localStorage.getItem("hr2-runs") || "0", 10) || 0; } catch (e) {}
 const NITRO_TIME = 3.6;      // seconds a full bar lasts
 const NITRO_MIN = 0.3;       // bar needed to fire
-const NITRO_WARP = 1.4;      // how much faster the car runs on nitro
 const COMBO_TIME = 4.5;
 const ZONE_LENGTH = 1500;
+const DISTRICTS = ["Sunset Sound", "Redrock Pass", "Midnight Mile", "Alpine Dawn"]; // Astra's four districts, one per zone
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
   nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0,
@@ -504,13 +504,16 @@ function gameplayStep(dt, result) {
     const bonus = 1000 * (zone - 1);
     run.points += bonus;
     if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.25);
-    call("HUD toast", hud, "toast", [`ZONE ${zone}`, `+${bonus} bonus`]);
+    call("HUD toast", hud, "toast", [DISTRICTS[(zone - 1) % DISTRICTS.length].toUpperCase(), `Zone ${zone}  +${bonus} bonus`]);
     audio.reward();
   }
   score = Math.floor(run.points);
 }
-function medalFor(points) {
-  return points >= 150000 ? "Legend of the horizon" : points >= 70000 ? "Road ace" : points >= 25000 ? "Lane splitter" : points >= 8000 ? "Sunday driver" : "Learner plates";
+const MEDALS = [[150000, "Legend of the horizon"], [70000, "Road ace"], [25000, "Lane splitter"], [8000, "Sunday driver"], [0, "Learner plates"]];
+function medalFor(points) { return MEDALS.find((m) => points >= m[0])[1]; }
+function nextGoal(points) {
+  const next = MEDALS.slice().reverse().find((m) => m[0] > points);
+  return next ? `Next rank: ${next[1]} at ${next[0].toLocaleString("en-US")}` : "Top rank reached";
 }
 let lastTime = performance.now();
 let accumulator = 0;
@@ -578,7 +581,7 @@ function finishCrash() {
   }
   call("HUD game over", hud, "showGameOver", [score, resetRun, {
     distance: bestDistance, nearMisses: run.nearMisses, bestCombo: run.bestCombo, coins: run.coins,
-    smashed: run.smashed, missions: run.missions, medal: medalFor(score),
+    smashed: run.smashed, missions: run.missions, medal: medalFor(score), goal: nextGoal(score),
   }]);
 }
 call("HUD handlers", hud, "setHandlers", [{ nitro: fireNitro, mute: () => audio.toggleMute(), muted: audio.muted }]);
@@ -685,7 +688,7 @@ renderer.setAnimationLoop((time) => {
   const drive01 = THREE.MathUtils.clamp((car.state.speed || 0) / 56, 0, 1);
   fx.update(frameDt, (car.state.speed || 0) * kmhScale, playing ? Math.max(0, drive01 - 0.55) / 0.45 : 0, run.nitroOn);
   audio.intensity(playing ? Math.min(1, drive01 * 0.45 + (run.combo - 1) * 0.07 + (run.nitroOn ? 0.4 : 0)) : 0.2);
-  gates.update(road, run.zone, ZONE_LENGTH, time / 1000);
+  gates.update(road, run.zone, ZONE_LENGTH, time / 1000, DISTRICTS);
   call("HUD combo", hud, "setCombo", [run.combo, run.combo > 1 ? Math.max(0, run.comboT / COMBO_TIME) : 0]);
   call("HUD nitro", hud, "setNitro", [run.nitro, run.nitroOn, run.nitro >= NITRO_MIN]);
   if (run.mission && run.missionDoneT <= 0) call("HUD mission", hud, "setMission", [run.mission.text, Math.min(1, run.missionValue / run.mission.goal), false]);
