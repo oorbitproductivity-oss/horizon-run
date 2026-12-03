@@ -31,7 +31,7 @@ accelerate/brake. Crash = game over screen with score, press Space/Enter to rest
 
 | Model | File | Port | Job |
 |---|---|---|---|
-| Claude Opus 5.5 | `src/main.js`, `index.html` | 8101 | Lead: renderer, chase camera, game loop, input, game states, wiring every module together, final integration and bug fixing |
+| GPT-5.6 Sol | `src/main.js`, `index.html` | 8101 | Lead: renderer, chase camera, game loop, input, game states, wiring every module together, final integration and bug fixing |
 | GPT-6 Luna (Codex) | `src/road.js` | 8102 | Endless winding road with hills, lane lines, edges/barriers, ground under it |
 | Gemini 4 Neon | `src/car.js` | 8103 | Player car model (built from code) + driving physics + steering feel |
 | Grok 4.7 | `src/traffic.js` | 8104 | Traffic cars and obstacles, spawning ahead, collision detection, difficulty ramp |

@@ -4,7 +4,7 @@ import { createCar } from "./car.js";
 import { createTraffic } from "./traffic.js";
 import { createWorld } from "./world.js";
 import { createHud } from "./hud.js";
-// STUB (owner: Claude Opus 5.5). Minimal loop.
+// STUB (owner: GPT-5.6 Sol). Minimal loop.
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
