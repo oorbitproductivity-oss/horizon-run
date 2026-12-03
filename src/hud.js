@@ -53,6 +53,70 @@ export function createHud(root) {
     .hr-hud .hr-newbest{color:var(--accent2);font-weight:700;letter-spacing:.2em;
       text-transform:uppercase;font-size:clamp(11px,2.2vw,14px);animation:hr-pulse 1s ease-in-out infinite}
     .hr-hud .hr-rows{display:flex;gap:clamp(18px,5vw,40px)}
+    /* ---- Fable 5.2: combo, nitro, missions, popups ---- */
+    .hr-hud .hr-mission{position:absolute;top:clamp(62px,13vw,96px);left:50%;transform:translateX(-50%);
+      min-width:min(78vw,340px);padding:7px 14px 9px;border-radius:14px;background:rgba(12,10,32,.5);
+      border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-align:center}
+    .hr-hud .hr-mission-t{font-size:clamp(11px,2.9vw,14px);letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+    .hr-hud .hr-mission-b{height:4px;margin-top:6px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
+    .hr-hud .hr-mission-b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3aff8a,#ffd23a);transition:width .2s}
+    .hr-hud .hr-mission.done{animation:hr-pop .5s ease-out}
+    .hr-hud .hr-combo{position:absolute;top:clamp(120px,27vw,190px);left:50%;transform:translateX(-50%);
+      display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .25s}
+    .hr-hud .hr-combo.on{opacity:1}
+    .hr-hud .hr-combo-x{font-size:clamp(40px,12vw,76px);font-weight:900;font-style:italic;line-height:1;
+      color:#fff;text-shadow:0 0 18px #ff5a3c,0 0 44px rgba(255,90,60,.7),0 3px 0 #b3261a}
+    .hr-hud .hr-combo-x.bump{animation:hr-pop .28s ease-out}
+    .hr-hud .hr-combo-l{font-size:clamp(9px,2.4vw,12px);letter-spacing:.3em;color:rgba(255,255,255,.75);margin-top:2px}
+    .hr-hud .hr-combo-b{width:clamp(90px,26vw,150px);height:5px;border-radius:5px;margin-top:6px;background:rgba(255,255,255,.18);overflow:hidden}
+    .hr-hud .hr-combo-b i{display:block;height:100%;width:100%;background:#ff5a3c;transform-origin:left}
+    @keyframes hr-pop{0%{transform:scale(1.7)}100%{transform:scale(1)}}
+    .hr-hud .hr-pops{position:absolute;left:0;right:0;top:38%;height:0}
+    .hr-hud .hr-popup{position:absolute;left:50%;top:0;white-space:nowrap;font-weight:900;font-style:italic;
+      font-size:clamp(20px,6.4vw,38px);letter-spacing:.04em;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 22px currentColor;
+      animation:hr-float 1.05s cubic-bezier(.15,.8,.3,1) both;will-change:transform,opacity}
+    .hr-hud .hr-popup small{display:block;font-size:.5em;letter-spacing:.2em;font-style:normal;text-align:center;color:#fff;text-shadow:0 1px 4px #000}
+    @keyframes hr-float{0%{opacity:0;transform:translate(-50%,24px) scale(.5)}16%{opacity:1;transform:translate(-50%,0) scale(1.18)}
+      30%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-90px) scale(.95)}}
+    .hr-hud .hr-toast{position:absolute;left:0;right:0;top:27%;text-align:center;font-weight:900;letter-spacing:.2em;
+      font-size:clamp(22px,7vw,46px);color:#fff;text-shadow:0 0 24px #19b8ff,0 3px 0 rgba(0,0,0,.5);opacity:0;pointer-events:none}
+    .hr-hud .hr-toast small{display:block;font-size:.42em;letter-spacing:.3em;color:#ffd23a;margin-top:6px}
+    .hr-hud .hr-toast.show{animation:hr-toast 2.2s ease-out both}
+    @keyframes hr-toast{0%{opacity:0;transform:scale(1.6);letter-spacing:.6em}14%{opacity:1;transform:scale(1);letter-spacing:.2em}78%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+    .hr-hud .hr-nitro{position:absolute;left:50%;transform:translateX(-50%);bottom:clamp(128px,36vw,218px);
+      width:clamp(170px,50vw,280px);text-align:center}
+    .hr-hud .hr-nitro-b{height:12px;border-radius:12px;background:rgba(10,14,40,.6);border:1px solid rgba(140,235,255,.45);overflow:hidden}
+    .hr-hud .hr-nitro-b i{display:block;height:100%;width:0;border-radius:12px;background:linear-gradient(90deg,#1c7dff,#4fe8ff,#fff)}
+    .hr-hud .hr-nitro-l{font-size:clamp(9px,2.4vw,12px);letter-spacing:.26em;margin-top:5px;color:rgba(190,240,255,.85);font-weight:700}
+    .hr-hud .hr-nitro.ready .hr-nitro-b{box-shadow:0 0 16px #4fe8ff}
+    .hr-hud .hr-nitro.ready .hr-nitro-l{animation:hr-pulse .7s ease-in-out infinite;color:#fff}
+    .hr-hud .hr-nitro.active .hr-nitro-b i{background:linear-gradient(90deg,#ff5a3c,#ffd23a,#fff)}
+    .hr-hud .hr-btn{position:absolute;pointer-events:auto;border:0;color:#fff;font:inherit;font-weight:900;cursor:pointer;
+      -webkit-tap-highlight-color:transparent;touch-action:none}
+    .hr-hud .hr-nbtn{right:clamp(14px,4vw,30px);bottom:clamp(22px,7vw,46px);width:clamp(84px,24vw,128px);height:clamp(84px,24vw,128px);
+      border-radius:50%;font-size:clamp(13px,3.6vw,18px);letter-spacing:.1em;
+      background:radial-gradient(circle at 35% 30%,#7ff3ff,#1c7dff 62%,#103a9c);border:3px solid rgba(255,255,255,.75);
+      box-shadow:0 0 0 0 rgba(79,232,255,.8),0 8px 22px rgba(0,0,0,.45);opacity:.35;filter:grayscale(.8);transition:opacity .2s,filter .2s,transform .1s}
+    .hr-hud .hr-nbtn.ready{opacity:1;filter:none;animation:hr-ring 1s ease-out infinite}
+    .hr-hud .hr-nbtn.active{opacity:1;filter:none;background:radial-gradient(circle at 35% 30%,#fff3b0,#ff8a2a 62%,#b3261a);transform:scale(.93)}
+    @keyframes hr-ring{0%{box-shadow:0 0 0 0 rgba(79,232,255,.8),0 8px 22px rgba(0,0,0,.45)}100%{box-shadow:0 0 0 22px rgba(79,232,255,0),0 8px 22px rgba(0,0,0,.45)}}
+    .hr-hud .hr-mute{left:clamp(12px,3.4vw,24px);bottom:clamp(20px,6vw,40px);width:46px;height:46px;border-radius:50%;
+      background:rgba(12,10,32,.5);border:1px solid rgba(255,255,255,.25);font-size:19px;z-index:3}
+    .hr-hud .hr-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+    .hr-hud .hr-vig{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+      background:radial-gradient(ellipse at center,transparent 45%,rgba(40,180,255,.38) 100%)}
+    .hr-hud.playing .hr-screen{background:none}
+    .hr-hud:not(.playing) .hr-mission,.hr-hud:not(.playing) .hr-nitro,.hr-hud:not(.playing) .hr-nbtn,.hr-hud:not(.playing) .hr-combo{display:none}
+    .hr-hud .hr-how{display:grid;gap:8px;font-size:clamp(12px,3.2vw,15px);letter-spacing:.04em;text-align:left;
+      padding:14px 16px;border-radius:16px;background:rgba(12,10,32,.55);border:1px solid rgba(255,255,255,.14)}
+    .hr-hud .hr-how b{color:var(--accent2)}
+    .hr-hud .hr-how .n b{color:#4fe8ff}
+    .hr-hud .hr-table{width:min(80vw,320px);font-size:clamp(12px,3.2vw,15px);display:grid;gap:3px}
+    .hr-hud .hr-table div{display:flex;justify-content:space-between;padding:4px 12px;border-radius:8px;background:rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+    .hr-hud .hr-table div.me{background:rgba(255,179,71,.28);color:#fff;font-weight:700}
+    .hr-hud .hr-medal{font-size:clamp(13px,3.4vw,17px);letter-spacing:.18em;font-weight:800;color:#4fe8ff;text-transform:uppercase}
+    .hr-hud .hr-big{font-size:clamp(44px,14vw,84px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
+      background:linear-gradient(180deg,#fff,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
     @media (orientation:portrait){
       .hr-hud .hr-speed{width:clamp(130px,42vw,200px);bottom:clamp(12px,4vh,26px)}
       .hr-hud .hr-top{padding:clamp(8px,2.6vw,18px) clamp(10px,3.4vw,22px)}
@@ -123,8 +187,94 @@ export function createHud(root) {
   card.className = "hr-card";
   screen.appendChild(card);
 
-  let cb = null;
-  const trigger = () => { if (cb) { const f = cb; cb = null; screen.classList.remove("show"); f(); } };
+  // ---- Fable 5.2 widgets ----
+  const extra = document.createElement("div");
+  extra.innerHTML = `
+    <div class="hr-vig"></div>
+    <div class="hr-mission"><div class="hr-mission-t" data-mt></div><div class="hr-mission-b"><i data-mb></i></div></div>
+    <div class="hr-combo"><div class="hr-combo-x" data-cx>x2</div><div class="hr-combo-l">COMBO</div><div class="hr-combo-b"><i data-cb></i></div></div>
+    <div class="hr-pops"></div>
+    <div class="hr-toast"></div>
+    <div class="hr-nitro"><div class="hr-nitro-b"><i data-nb></i></div><div class="hr-nitro-l" data-nl>NITRO</div></div>
+    <button class="hr-btn hr-nbtn" aria-label="Nitro">NITRO</button>
+    <button class="hr-btn hr-mute" aria-label="Sound on or off">♪</button>
+    <div class="hr-flash"></div>`;
+  while (extra.firstChild) hud.insertBefore(extra.firstChild, screen);
+  const q = (sel) => hud.querySelector(sel);
+  const vigEl = q(".hr-vig"), missionEl = q(".hr-mission"), missionT = q("[data-mt]"), missionB = q("[data-mb]");
+  const comboEl = q(".hr-combo"), comboX = q("[data-cx]"), comboB = q("[data-cb]");
+  const popsEl = q(".hr-pops"), toastEl = q(".hr-toast"), nitroEl = q(".hr-nitro"), nitroB = q("[data-nb]"), nitroL = q("[data-nl]");
+  const nitroBtn = q(".hr-nbtn"), muteBtn = q(".hr-mute"), flashEl = q(".hr-flash");
+  const isTouch = matchMedia("(pointer:coarse)").matches || "ontouchstart" in window;
+  let onNitro = null, onMute = null;
+  // Stop these presses reaching the steering handler on window.
+  nitroBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (onNitro) onNitro(); });
+  muteBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (onMute) muteBtn.style.opacity = onMute() ? ".4" : "1"; });
+  for (const b of [nitroBtn, muteBtn]) for (const t of ["touchend", "click"]) b.addEventListener(t, (e) => e.stopPropagation());
+
+  const popPool = [];
+  for (let i = 0; i < 6; i++) { const el = document.createElement("div"); el.className = "hr-popup"; el.style.display = "none"; popsEl.appendChild(el); popPool.push(el); }
+  let popIndex = 0, lastCombo = 1, lastNitroW = -1, lastNitroState = "", lastMission = "", lastMissionW = -1, lastComboW = -1;
+  function popup(text, sub, color, lane) {
+    const el = popPool[popIndex];
+    popIndex = (popIndex + 1) % popPool.length;
+    el.style.display = "none";
+    el.innerHTML = sub ? `${text}<small>${sub}</small>` : text;
+    el.style.color = color || "#ffd23a";
+    el.style.marginLeft = ((lane || 0) * 22) + "vw";
+    el.style.top = ((popIndex % 3) * 34 - 20) + "px";
+    void el.offsetWidth;
+    el.style.display = "block";
+  }
+  function toast(text, sub) {
+    toastEl.innerHTML = sub ? `${text}<small>${sub}</small>` : text;
+    toastEl.classList.remove("show");
+    void toastEl.offsetWidth;
+    toastEl.classList.add("show");
+  }
+  function setCombo(mult, left01) {
+    if (mult !== lastCombo) {
+      comboEl.classList.toggle("on", mult > 1);
+      if (mult > 1) {
+        comboX.textContent = "x" + mult;
+        if (mult > lastCombo) { comboX.classList.remove("bump"); void comboX.offsetWidth; comboX.classList.add("bump"); }
+      }
+      lastCombo = mult;
+    }
+    const w = Math.round(left01 * 50);
+    if (w !== lastComboW) { lastComboW = w; comboB.style.transform = `scaleX(${w / 50})`; }
+  }
+  function setNitro(level01, active, ready) {
+    const w = Math.round(level01 * 100);
+    if (w !== lastNitroW) { lastNitroW = w; nitroB.style.width = w + "%"; }
+    const state = active ? "active" : ready ? "ready" : "";
+    if (state !== lastNitroState) {
+      lastNitroState = state;
+      nitroEl.className = "hr-nitro " + state;
+      nitroBtn.className = "hr-btn hr-nbtn " + state;
+      nitroL.textContent = active ? "NITRO! SMASH THROUGH!" : ready ? (isTouch ? "NITRO READY - TAP THE BUTTON" : "NITRO READY - PRESS SPACE") : "NITRO";
+      vigEl.style.opacity = active ? "1" : "0";
+    }
+  }
+  function setMission(text, progress01, done) {
+    if (text !== lastMission) { lastMission = text; missionT.textContent = text; }
+    const w = Math.round(progress01 * 100);
+    if (w !== lastMissionW) { lastMissionW = w; missionB.style.width = w + "%"; }
+    if (done) { missionEl.classList.remove("done"); void missionEl.offsetWidth; missionEl.classList.add("done"); }
+  }
+  function flash(strength, color) {
+    flashEl.style.background = color || "#fff";
+    flashEl.style.transition = "none";
+    flashEl.style.opacity = String(strength);
+    void flashEl.offsetWidth;
+    flashEl.style.transition = "opacity .5s ease-out";
+    flashEl.style.opacity = "0";
+  }
+  function setPlaying(on) { hud.classList.toggle("playing", !!on); }
+  function setHandlers(h) { onNitro = h.nitro; onMute = h.mute; if (h.muted) muteBtn.style.opacity = ".4"; }
+
+  let cb = null, armAt = 0;
+  const trigger = () => { if (cb && performance.now() >= armAt) { const f = cb; cb = null; screen.classList.remove("show"); f(); } };
   addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); trigger(); }
   });
@@ -236,30 +386,63 @@ export function createHud(root) {
     engine(speed01);
   }
 
+  function getScores() {
+    try { const a = JSON.parse(localStorage.getItem("hr2-scores") || "[]"); return Array.isArray(a) ? a.filter((n) => n > 0).slice(0, 5) : []; } catch (e) { return []; }
+  }
+  const fmt = (n) => Math.round(n).toLocaleString("en-US");
   function showStart(onStart) {
-    cb = onStart;
+    cb = onStart; armAt = 0;
+    setPlaying(false);
+    const best = getScores()[0] || 0;
     card.innerHTML = `<div class="hr-title">HORIZON RUN</div>
-      <div class="hr-sub">An endless sunset drive</div>
-      <div class="hr-cta">Press Space to drive</div>`;
-    screen.classList.add("show");
-  }
-  function showGameOver(score, onRestart) {
-    cb = onRestart;
-    const best = getBest();
-    let newBest = false;
-    if (score > best) { setBest(score); newBest = true; }
-    const bestNow = newBest ? score : best;
-    card.innerHTML = `
-      <div class="hr-over">CRASH</div>
-      <div class="hr-rows">
-        <div class="hr-stat"><div class="hr-label">Score</div><div class="hr-num">${score}</div></div>
-        <div class="hr-stat"><div class="hr-label">Best</div><div class="hr-num best">${bestNow}</div></div>
+      <div class="hr-sub">Version 2 &middot; dodge, squeeze, smash</div>
+      <div class="hr-how">
+        <div>${isTouch ? "<b>Hold</b> the screen to drive. Hold the <b>left / right</b> side to steer." : "<b>Arrows / WASD</b> to drive and steer."}</div>
+        <div>Squeeze past traffic for a <b>NEAR MISS</b> and build your <b>COMBO</b>.</div>
+        <div class="n">Fill the <b>NITRO</b> bar, then ${isTouch ? "tap <b>NITRO</b>" : "press <b>Space</b>"} to <b>smash through</b> everything.</div>
       </div>
-      ${newBest ? `<div class="hr-newbest">New best!</div>` : ``}
-      <div class="hr-cta">Press Space to restart</div>`;
+      ${best ? `<div class="hr-stat"><div class="hr-label">Your best</div><div class="hr-num best">${fmt(best)}</div></div>` : ``}
+      <div class="hr-cta">${isTouch ? "Tap to drive" : "Press Space to drive"}</div>`;
     screen.classList.add("show");
   }
-  function hide() { screen.classList.remove("show"); }
+  function showGameOver(score, onRestart, stats) {
+    cb = onRestart; armAt = performance.now() + 550;
+    setPlaying(false);
+    const before = getScores();
+    const best = before[0] || getBest();
+    const newBest = score > best && score > 0;
+    const list = before.concat([score]).sort((a, b) => b - a).slice(0, 5);
+    try { localStorage.setItem("hr2-scores", JSON.stringify(list)); } catch (e) {}
+    if (score > getBest()) setBest(score);
+    const st = stats || {};
+    let mine = false;
+    const rows = list.map((n, i) => {
+      const me = !mine && n === score; if (me) mine = true;
+      return `<div class="${me ? "me" : ""}"><span>${i + 1}.</span><span>${fmt(n)}</span></div>`;
+    }).join("");
+    const gap = best - score;
+    card.innerHTML = `
+      <div class="hr-over">WRECKED</div>
+      ${st.medal ? `<div class="hr-medal">${st.medal}</div>` : ``}
+      <div class="hr-big">${fmt(score)}</div>
+      ${newBest ? `<div class="hr-newbest">New best!</div>` : gap > 0 ? `<div class="hr-sub">${fmt(gap)} short of your best</div>` : ``}
+      <div class="hr-rows">
+        <div class="hr-stat"><div class="hr-label">Distance</div><div class="hr-num">${fmt(st.distance || 0)} m</div></div>
+        <div class="hr-stat"><div class="hr-label">Near misses</div><div class="hr-num">${st.nearMisses || 0}</div></div>
+        <div class="hr-stat"><div class="hr-label">Best combo</div><div class="hr-num best">x${st.bestCombo || 1}</div></div>
+      </div>
+      <div class="hr-rows">
+        <div class="hr-stat"><div class="hr-label">Coins</div><div class="hr-num">${st.coins || 0}</div></div>
+        <div class="hr-stat"><div class="hr-label">Smashed</div><div class="hr-num">${st.smashed || 0}</div></div>
+        <div class="hr-stat"><div class="hr-label">Missions</div><div class="hr-num">${st.missions || 0}</div></div>
+      </div>
+      <div class="hr-table">${rows}</div>
+      <div class="hr-cta">${isTouch ? "Tap to go again" : "Press Space to go again"}</div>`;
+    card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+    screen.classList.add("show");
+  }
+  function hide() { screen.classList.remove("show"); setPlaying(true); }
 
-  return { update, showStart, showGameOver, hide, engine, crash };
+  return { update, showStart, showGameOver, hide, engine, crash,
+    popup, toast, setCombo, setNitro, setMission, flash, setPlaying, setHandlers, isTouch };
 }

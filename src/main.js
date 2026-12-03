@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createPickups, createFx } from "./fable-fx.js";
+import { createAudio } from "./fable-audio.js";
 
 const failures = [];
 const failedSystems = new Set();
@@ -200,6 +202,11 @@ addEventListener("keyup", (event) => {
   input[action] = false;
 }, { passive: false });
 addEventListener("blur", clearInput);
+addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  if (event.code === "Space" || event.code === "ShiftLeft" || event.code === "ShiftRight" || event.code === "KeyN") fireNitro();
+  if (event.code === "KeyM") audio.toggleMute();
+});
 
 // Touch controls (added after the swarm, so phone players can drive):
 // hold anywhere to accelerate; hold the left or right third of the screen to steer.
@@ -226,6 +233,160 @@ document.addEventListener("visibilitychange", () => {
 let gameState = "start";
 let score = 0;
 let bestDistance = 0;
+
+// ---------------------------------------------------------------------------
+// Fable 5.2 gameplay layer: combo, nitro, coins, missions, zones, juice.
+// ---------------------------------------------------------------------------
+const audio = createAudio();
+const pickups = createPickups(scene);
+const fx = createFx(scene, camera);
+const NITRO_TIME = 4.2;      // seconds a full bar lasts
+const NITRO_MIN = 0.3;       // bar needed to fire
+const NITRO_WARP = 1.4;      // how much faster the car runs on nitro
+const COMBO_TIME = 5.5;
+const ZONE_LENGTH = 1500;
+const run = {
+  points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
+  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0,
+  mission: null, missionValue: 0, missionDoneT: 0,
+};
+const MISSIONS = [
+  { key: "near", text: (n) => `Near-miss ${n} cars`, goal: (lv) => 2 + lv },
+  { key: "coins", text: (n) => `Grab ${n} coins`, goal: (lv) => 12 + lv * 6 },
+  { key: "smash", text: (n) => `Smash ${n} car${n > 1 ? "s" : ""} with nitro`, goal: (lv) => 1 + lv },
+  { key: "combo", text: (n) => `Reach a x${n} combo`, goal: (lv) => Math.min(10, 3 + lv) },
+  { key: "fast", text: (n) => `Hold top speed for ${n} s`, goal: (lv) => 5 + lv * 3 },
+];
+function nextMission() {
+  const def = MISSIONS[run.missionIndex % MISSIONS.length];
+  const level = Math.floor(run.missionIndex / MISSIONS.length);
+  const goal = def.goal(level);
+  run.mission = { key: def.key, goal, text: def.text(goal) };
+  run.missionValue = 0;
+  run.missionIndex++;
+}
+function missionProgress(key, amount, absolute) {
+  const m = run.mission;
+  if (!m || m.key !== key || run.missionDoneT > 0) return;
+  run.missionValue = absolute ? Math.max(run.missionValue, amount) : run.missionValue + amount;
+  if (run.missionValue >= m.goal) {
+    const bonus = 500 + run.missions * 250;
+    run.missions++;
+    run.points += bonus;
+    run.nitro = Math.min(1, run.nitro + 0.35);
+    run.missionDoneT = 1.6;
+    call("HUD mission", hud, "setMission", [`Done! +${bonus}`, 1, true]);
+    call("HUD popup", hud, "popup", ["MISSION DONE", `+${bonus} and nitro`, "#3aff8a", 0]);
+    audio.reward();
+  }
+}
+function addCombo(n) {
+  run.combo = Math.min(10, run.combo + n);
+  run.comboT = COMBO_TIME;
+  if (run.combo > run.bestCombo) run.bestCombo = run.combo;
+  missionProgress("combo", run.combo, true);
+}
+function fireNitro() {
+  if (gameState !== "playing" || run.nitroOn || run.nitro < NITRO_MIN || run.time < 0.35) return;
+  run.nitroOn = true;
+  run.shake = Math.max(run.shake, 0.5);
+  audio.nitro(true);
+  call("HUD flash", hud, "flash", [0.35, "#8fefff"]);
+  call("HUD popup", hud, "popup", ["NITRO!", "smash through traffic", "#4fe8ff", 0]);
+}
+function resetRunState() {
+  Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.5, nitroOn: false, coins: 0, coinStreak: 0,
+    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0 });
+  nextMission();
+  pickups.reset();
+  audio.nitro(false);
+}
+const trafficOpts = { smash: false };
+globalThis.__hr = { run, car, traffic, fireNitro, get state() { return gameState; } };
+function gameplayStep(dt, result) {
+  run.time += dt;
+  const state = car.state;
+  const dist = Math.max(0, -(state.z || 0));
+  const gained = Math.max(0, dist - run.lastDist);
+  run.lastDist = Math.max(run.lastDist, dist);
+  run.points += gained * run.combo * (run.nitroOn ? 2 : 1);
+
+  if (result.nearMiss > 0) {
+    for (let i = 0; i < result.nearMiss; i++) {
+      addCombo(1);
+      run.nearMisses++;
+      const pts = (result.nearClose ? 200 : 100) * run.combo;
+      run.points += pts;
+      run.nitro = Math.min(1, run.nitro + (result.nearClose ? 0.26 : 0.18));
+      call("HUD popup", hud, "popup", [result.nearClose ? "INSANE!" : "NEAR MISS", `+${pts}`, result.nearClose ? "#ff5a3c" : "#ffd23a", result.nearSide]);
+      missionProgress("near", 1);
+    }
+    audio.near(run.combo);
+    run.shake = Math.max(run.shake, result.nearClose ? 0.45 : 0.25);
+    fx.burst(result.fxX, result.fxY, state.z, 0xffd23a, 14, 7, -state.speed * 0.8);
+  }
+  if (result.smashed > 0) {
+    for (let i = 0; i < result.smashed; i++) {
+      addCombo(1);
+      run.smashed++;
+      const pts = 300 * run.combo;
+      run.points += pts;
+      call("HUD popup", hud, "popup", ["SMASH!", `+${pts}`, "#ff5a3c", 0]);
+      missionProgress("smash", 1);
+    }
+    audio.smash();
+    run.shake = Math.max(run.shake, 0.9);
+    call("HUD flash", hud, "flash", [0.3, "#ffd9a0"]);
+    fx.burst(result.fxX, result.fxY, result.fxZ, 0xff7a2a, 46, 15, -state.speed * 0.9);
+    fx.burst(result.fxX, result.fxY, result.fxZ, 0xffffff, 16, 9, -state.speed * 0.9);
+  }
+
+  const got = pickups.update(dt, state, road, run.nitroOn);
+  if (got.coins > 0) {
+    run.coins += got.coins;
+    run.coinStreak = run.coinStreakT > 0 ? run.coinStreak + got.coins : 1;
+    run.coinStreakT = 0.9;
+    run.points += 25 * run.combo * got.coins;
+    if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.035 * got.coins);
+    if (run.combo > 1) run.comboT = Math.min(COMBO_TIME, run.comboT + 0.6);
+    audio.coin(run.coinStreak);
+    fx.burst(got.x, got.y, got.z, 0xffd23a, 8, 5, -state.speed);
+    missionProgress("coins", got.coins);
+  }
+  if (got.cans > 0) {
+    run.nitro = Math.min(1, run.nitro + 0.5);
+    run.points += 150 * run.combo;
+    audio.reward();
+    call("HUD popup", hud, "popup", ["NITRO +50%", "", "#4fe8ff", 0]);
+    fx.burst(got.x, got.y, got.z, 0x4fe8ff, 26, 9, -state.speed);
+  }
+  if (run.coinStreakT > 0) run.coinStreakT -= dt;
+
+  if (run.combo > 1) {
+    run.comboT -= dt * (run.nitroOn ? 0.35 : 1);
+    if (run.comboT <= 0) { run.combo = 1; audio.comboLost(); }
+  }
+  if (run.nitroOn) {
+    run.nitro -= dt / NITRO_TIME;
+    if (run.nitro <= 0) { run.nitro = 0; run.nitroOn = false; audio.nitro(false); }
+  }
+  if (state.speed > 52) { run.fastT += dt; missionProgress("fast", run.fastT, true); } else run.fastT = 0;
+  if (run.missionDoneT > 0) { run.missionDoneT -= dt; if (run.missionDoneT <= 0) nextMission(); }
+
+  const zone = 1 + Math.floor(dist / ZONE_LENGTH);
+  if (zone > run.zone) {
+    run.zone = zone;
+    const bonus = 1000 * (zone - 1);
+    run.points += bonus;
+    run.nitro = Math.min(1, run.nitro + 0.25);
+    call("HUD toast", hud, "toast", [`ZONE ${zone}`, `+${bonus} bonus - traffic gets thicker`]);
+    audio.reward();
+  }
+  score = Math.floor(run.points);
+}
+function medalFor(points) {
+  return points >= 60000 ? "Legend of the horizon" : points >= 30000 ? "Road ace" : points >= 12000 ? "Lane splitter" : points >= 4000 ? "Sunday driver" : "Learner plates";
+}
 let lastTime = performance.now();
 let accumulator = 0;
 const FIXED_STEP = 1 / 120;
@@ -245,6 +406,8 @@ function call(system, target, method, args = [], fallback) {
 
 function startRun() {
   clearInput();
+  if (!run.mission) resetRunState();
+  audio.music(true);
   gameState = "playing";
   call("HUD hide", hud, "hide");
   lastTime = performance.now();
@@ -256,18 +419,36 @@ function resetRun() {
   call("traffic reset", traffic, "reset");
   score = 0;
   bestDistance = 0;
+  resetRunState();
   snapCamera();
   startRun();
 }
 
 function crash() {
   if (gameState !== "playing") return;
-  gameState = "crashed";
+  gameState = "crashing";
+  run.crashT = 1.15;
+  run.shake = 1.4;
+  if (run.nitroOn) { run.nitroOn = false; audio.nitro(false); }
   clearInput();
   car.state.crashed = true;
   call("HUD crash sound", hud, "crash");
-  call("HUD game over", hud, "showGameOver", [score, resetRun]);
+  audio.crash();
+  audio.music(false);
+  call("HUD flash", hud, "flash", [0.85, "#fff"]);
+  const s = car.state;
+  fx.burst(s.x, s.y + 0.8, s.z - 2, 0xff7a2a, 70, 16, -s.speed * 0.5);
+  fx.burst(s.x, s.y + 0.8, s.z - 2, 0xffffff, 30, 10, -s.speed * 0.5);
+  try { navigator.vibrate?.(180); } catch (e) {}
 }
+function finishCrash() {
+  gameState = "crashed";
+  call("HUD game over", hud, "showGameOver", [score, resetRun, {
+    distance: bestDistance, nearMisses: run.nearMisses, bestCombo: run.bestCombo, coins: run.coins,
+    smashed: run.smashed, missions: run.missions, medal: medalFor(score),
+  }]);
+}
+call("HUD handlers", hud, "setHandlers", [{ nitro: fireNitro, mute: () => audio.toggleMute(), muted: audio.muted }]);
 
 call("HUD start", hud, "showStart", [startRun]);
 
@@ -279,7 +460,7 @@ let cameraReady = false;
 
 function updateCamera(dt, instant = false) {
   const state = car.state;
-  const speed01 = THREE.MathUtils.clamp((state.speed || 0) / 56, 0, 1);
+  const speed01 = THREE.MathUtils.clamp((state.speed || 0) / 56, 0, 1) + (run.nitroOn ? 0.35 : 0);
   const heading = Number.isFinite(state.heading) ? state.heading : 0;
   const sin = Math.sin(heading);
   const cos = Math.cos(heading);
@@ -306,6 +487,17 @@ function updateCamera(dt, instant = false) {
   const lean = sideInput * speed01 * 0.055;
   camera.up.lerp(roadUp.set(-cos * lean, 1, sin * lean), instant ? 1 : 1 - Math.exp(-dt * 4.5)).normalize();
   camera.lookAt(cameraTarget);
+  // Juice: field of view opens up with speed and nitro, and the camera shakes on impacts.
+  const fovTarget = 62 + Math.min(1, speed01) * 6 + (run.nitroOn ? 14 : 0);
+  run.fov += (fovTarget - run.fov) * (instant ? 1 : 1 - Math.exp(-dt * 5));
+  if (Math.abs(camera.fov - run.fov) > 0.02) { camera.fov = run.fov; camera.updateProjectionMatrix(); }
+  if (run.shake > 0.001 && !instant) {
+    const k = run.shake * 0.22;
+    camera.position.x += (Math.random() - 0.5) * k;
+    camera.position.y += (Math.random() - 0.5) * k;
+    camera.rotation.z += (Math.random() - 0.5) * run.shake * 0.03;
+    run.shake *= Math.exp(-dt * 6);
+  }
   cameraReady = true;
 }
 
@@ -316,10 +508,12 @@ function snapCamera() {
 
 function physicsStep(dt) {
   if (gameState !== "playing") return;
-  call("car update", car, "update", [dt, input, road]);
-  const result = call("traffic update", traffic, "update", [dt, car.state, road], { hit: false });
+  // Nitro runs the car's own physics a little faster, so it works with any car.js.
+  call("car update", car, "update", [run.nitroOn ? dt * NITRO_WARP : dt, input, road]);
+  trafficOpts.smash = run.nitroOn;
+  const result = call("traffic update", traffic, "update", [dt, car.state, road, trafficOpts], { hit: false });
   bestDistance = Math.max(bestDistance, Math.max(0, -(car.state.z || 0)));
-  score = Math.floor(bestDistance);
+  try { gameplayStep(dt, result || {}); } catch (error) { reportFailure("gameplay", error); score = Math.floor(bestDistance); }
   if (result?.hit || car.state.crashed) crash();
 }
 
@@ -333,14 +527,28 @@ renderer.setAnimationLoop((time) => {
     accumulator -= FIXED_STEP;
   }
 
+  if (gameState === "crashing") {
+    run.crashT -= frameDt;
+    call("traffic idle", traffic, "idle", [frameDt * 0.35, road]);
+    if (run.crashT <= 0) finishCrash();
+  }
+  const playing = gameState === "playing";
+  const kmhScale = run.nitroOn ? NITRO_WARP : 1;
+  const drive01 = THREE.MathUtils.clamp((car.state.speed || 0) / 56, 0, 1);
+  fx.update(frameDt, (car.state.speed || 0) * kmhScale, playing ? Math.max(0, drive01 - 0.55) / 0.45 : 0, run.nitroOn);
+  audio.intensity(playing ? Math.min(1, drive01 * 0.45 + (run.combo - 1) * 0.07 + (run.nitroOn ? 0.4 : 0)) : 0.2);
+  call("HUD combo", hud, "setCombo", [run.combo, run.combo > 1 ? Math.max(0, run.comboT / COMBO_TIME) : 0]);
+  call("HUD nitro", hud, "setNitro", [run.nitro, run.nitroOn, run.nitro >= NITRO_MIN]);
+  if (run.mission && run.missionDoneT <= 0) call("HUD mission", hud, "setMission", [run.mission.text, Math.min(1, run.missionValue / run.mission.goal), false]);
+
   call("road update", road, "update", [car.state.z]);
   call("world update", world, "update", [frameDt, car.state]);
   call("HUD update", hud, "update", [{
-    speed: Math.max(0, car.state.speed || 0) * 3.6,
+    speed: Math.max(0, car.state.speed || 0) * 3.6 * kmhScale,
     score,
     distance: bestDistance,
   }]);
-  call("HUD engine", hud, "engine", [gameState === "playing" ? THREE.MathUtils.clamp((car.state.speed || 0) / 56, 0, 1) : 0]);
+  call("HUD engine", hud, "engine", [playing ? Math.min(1.25, drive01 * kmhScale) : 0]);
 
   updateCamera(frameDt || FIXED_STEP, !cameraReady);
   renderer.render(scene, camera);

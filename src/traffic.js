@@ -62,7 +62,7 @@ const MAT = {
 };
 
 const FALLBACK = { x: 0, y: 0, heading: 0, width: 14 };
-const result = { hit: false };
+const result = { hit: false, nearMiss: 0, nearClose: false, nearSide: 0, smashed: 0, fxX: 0, fxY: 0, fxZ: 0 };
 
 function mesh(parent, geometry, material, x, y, z) {
   const m = new THREE.Mesh(geometry, material);
@@ -159,6 +159,7 @@ export function createTraffic(scene) {
   if (scene) scene.add(root);
 
   const active = [];
+  const flying = [];
   const pool = [];
   const occ = [false, false, false];
   let spawnTimer = 0.2;
@@ -279,6 +280,7 @@ export function createTraffic(scene) {
     v.cooldown = 1.6 + Math.random() * 3.2;
     v.targetLane = lane;
     v.blinkSide = 0;
+    v.passed = false;
     v.fromLat = v.lateral;
     v.group.visible = true;
     hideBlinkers(v);
@@ -457,7 +459,48 @@ export function createTraffic(scene) {
     return dx < PLAYER_HALF_X + v.halfX - 0.06 && dz < PLAYER_HALF_Z + v.halfZ - 0.12;
   }
 
-  function update(dt, carState, road) {
+  // Fable 5.2: a vehicle that was hit leaves the traffic logic and tumbles away.
+  function fling(v, index, carSpeed, playerLat, power) {
+    const last = active.pop();
+    if (index < active.length) active[index] = last;
+    const side = v.lateral >= playerLat ? 1 : -1;
+    v.vz = -(carSpeed * 0.9 + 6 + 10 * power);
+    v.vy = 7 + 6 * power;
+    v.vx = side * (3 + 5 * power + Math.random() * 3);
+    v.spinX = -(3 + Math.random() * 5) * power;
+    v.spinZ = -side * (2 + Math.random() * 4);
+    v.spinY = side * (1 + Math.random() * 3);
+    v.flyT = 0;
+    v.flyY = 0;
+    hideBlinkers(v);
+    flying.push(v);
+  }
+
+  function updateFlying(step, road) {
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const v = flying[i];
+      v.flyT += step;
+      v.vy -= 22 * step;
+      v.flyY += v.vy * step;
+      if (v.flyY < 0) { v.flyY = 0; v.vy = v.vy < -3 ? -v.vy * 0.42 : 0; v.vz *= 0.8; v.vx *= 0.7; }
+      v.z += v.vz * step;
+      v.lateral += v.vx * step;
+      const info = roadAt(road, v.z);
+      v.group.position.set(info.x + v.lateral, info.y + v.flyY + 0.4, v.z);
+      v.group.rotation.x += v.spinX * step;
+      v.group.rotation.z += v.spinZ * step;
+      v.group.rotation.y += v.spinY * step;
+      if (v.flyT > 2.4) {
+        v.group.rotation.set(0, 0, 0);
+        release(v);
+        flying[i] = flying[flying.length - 1];
+        flying.pop();
+      }
+    }
+  }
+
+  function update(dt, carState, road, opts) {
+    const smash = !!(opts && opts.smash);
     const step = dt > 0.05 ? 0.05 : dt > 0 ? dt : 0;
     blinkTime += step;
     const flashOn = ((blinkTime * 2.5) % 1) < 0.5;
@@ -490,11 +533,31 @@ export function createTraffic(scene) {
     holdBack(laneWidth, carZ);
 
     let hit = false;
-    for (let i = 0; i < active.length; i++) {
+    result.nearMiss = 0;
+    result.nearClose = false;
+    result.smashed = 0;
+    for (let i = active.length - 1; i >= 0; i--) {
       const v = active[i];
       pose(v, road);
-      if (!hit && overlaps(v, carZ, playerLat)) hit = true;
+      if (overlaps(v, carZ, playerLat)) {
+        result.fxX = v.group.position.x; result.fxY = v.group.position.y + 0.8; result.fxZ = v.z;
+        if (smash) { result.smashed++; fling(v, i, carSpeed, playerLat, 1); }
+        else if (!hit) { hit = true; fling(v, i, carSpeed, playerLat, 0.45); }
+        continue;
+      }
+      // Near miss: the player overtakes this vehicle with a thin side gap.
+      if (!v.passed && carZ < v.z) {
+        v.passed = true;
+        const gap = Math.abs(playerLat - v.lateral) - PLAYER_HALF_X - v.halfX;
+        if (gap < 1.75 && carSpeed - v.speed > 3) {
+          result.nearMiss++;
+          if (gap < 0.8) result.nearClose = true;
+          result.nearSide = v.lateral >= playerLat ? 1 : -1;
+          result.fxX = v.group.position.x; result.fxY = v.group.position.y + 0.8; result.fxZ = v.z;
+        }
+      }
     }
+    updateFlying(step, road);
 
     if (active.length < targetCount(distance)) {
       spawnTimer -= step;
@@ -513,11 +576,17 @@ export function createTraffic(scene) {
   function reset() {
     for (let i = active.length - 1; i >= 0; i--) release(active[i]);
     active.length = 0;
+    for (let i = flying.length - 1; i >= 0; i--) { flying[i].group.rotation.set(0, 0, 0); release(flying[i]); }
+    flying.length = 0;
+    result.nearMiss = 0; result.smashed = 0;
     seeded = false;
     spawnTimer = 0.15;
     blinkTime = 0;
     result.hit = false;
   }
 
-  return { update, reset };
+  // Keeps wrecks tumbling while the game is in its crash slow-motion.
+  function idle(dt, road) { updateFlying(dt > 0.05 ? 0.05 : dt > 0 ? dt : 0, road); }
+
+  return { update, reset, idle, active };
 }
