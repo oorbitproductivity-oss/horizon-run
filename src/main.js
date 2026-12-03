@@ -603,7 +603,7 @@ function updateCamera(dt, instant = false) {
   const sideInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const portraitBoost = THREE.MathUtils.clamp((0.9 - camera.aspect) * 1.5, 0, 0.45);
   const followDistance = 6.5 + speed01 * 1.9 - portraitBoost;
-  const height = 2.75 + speed01 * 0.75;
+  const height = 2.75 + speed01 * 0.75 + portraitBoost * 2.2; // taller on phones so the car clears the dial
 
   desiredCamera.set(
     state.x + sin * followDistance - cos * sideInput * speed01 * 0.35,
@@ -612,13 +612,13 @@ function updateCamera(dt, instant = false) {
   );
   desiredTarget.set(
     state.x - sin * (10 + speed01 * 11),
-    state.y + 1.0 + speed01 * 0.4,
+    state.y + 1.0 + speed01 * 0.4 - portraitBoost * 2.4,
     state.z - cos * (10 + speed01 * 11),
   );
 
   // The eased camera trails a moving car by speed / rate metres; lead the goal so the car stays big on phones.
   const followRate = 5.8 - Math.min(1, speed01) * 1.4;
-  const lead = instant ? 0 : ((state.speed || 0) / followRate) * 0.8;
+  const lead = instant ? 0 : ((state.speed || 0) / followRate) * 0.62;
   desiredCamera.x -= sin * lead;
   desiredCamera.z -= cos * lead;
   const positionBlend = instant ? 1 : 1 - Math.exp(-dt * followRate);
