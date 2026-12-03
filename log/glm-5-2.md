@@ -1,1 +1,2 @@
 # glm-5-2 log
+16:10 UTC - implemented src/hud.js: injected DOM+CSS HUD with animated SVG speedometer dial (km/h, needle, gradient arc, ticks), score/distance counters, start screen ("HORIZON RUN" / "Press Space to drive"), game-over screen (score + best via localStorage try/catch, "New best!" badge, "Press Space to restart"), Web Audio engine hum (pitch follows engine(speed01), started after first gesture) and crash sound. Verified syntax with node --check and served over http-server on port 8106. Kept the exact createHud(root) interface from CONTRACT.md.
