@@ -1,5 +1,5 @@
 // World: sunset sky, sun, lights, fog, mountains, roadside scenery, speed effects.
-// Owner: Claude Sonnet 5.5. Everything is made in code, no external assets.
+// Everything is made in code, no external assets.
 import * as THREE from "three";
 import { createLandmarks, districtAt, inlet } from "./astro-route.js";
 import { createInletWater, updateSky } from "./astro-light.js";
@@ -316,7 +316,10 @@ export function createWorld(scene, renderer, camera) {
         tPos[v + 1] = base - channel * (base + 13) - (far ? (Math.abs(o) > 200 ? 20 : 6) : 0);
         tPos[v + 2] = z;
         if (Math.abs(o) <= 8) tint.copy(verge);
-        else tint.copy(grassA).lerp(grassB, rng(n * 97 + k)());
+        else {
+          const hash = Math.imul(n * 97 + k, 0x45d9f3b);
+          tint.copy(grassA).lerp(grassB, ((hash ^ (hash >>> 16)) >>> 0) / 4294967296);
+        }
         tCol[v] = tint.r; tCol[v + 1] = tint.g; tCol[v + 2] = tint.b;
       }
     }
@@ -330,13 +333,13 @@ export function createWorld(scene, renderer, camera) {
   const tint = new THREE.Color();
   const layers = [];
 
-  function addLayer(geo, count, spacing, place) {
+  function addLayer(geo, count, spacing, place, districts = 15) {
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < count; i++) mesh.setColorAt(i, tint.setScalar(1));
     roadside.add(mesh);
-    layers.push({ mesh, count, spacing, place, slots: new Array(count).fill(null), first: null });
+    layers.push({ mesh, count, spacing, place, districts, first: null });
     return mesh;
   }
 
@@ -374,7 +377,7 @@ export function createWorld(scene, renderer, camera) {
   }
 
   const scatterLayer = (geo, count, spacing, seed, minDist, spread, minS, maxS, sink, districts = 15) =>
-    addLayer(geo, count, spacing, (mesh, i, n) => scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink, districts));
+    addLayer(geo, count, spacing, (mesh, i, n) => scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink, districts), districts);
 
   scatterLayer(pineGeo(), 140, 4.3, 101, 14, 75, 0.7, 1.7, 0.15, 9);
   scatterLayer(oakGeo(), 64, 9, 202, 14, 60, 0.7, 1.35, 0.15, 1);
@@ -431,23 +434,26 @@ export function createWorld(scene, renderer, camera) {
     for (const L of layers) {
       const first = Math.floor((-carZ - BEHIND) / L.spacing);
       if (first === L.first) continue;
+      const last = first + L.count;
+      // The window is shorter than one district. If neither endpoint belongs
+      // to this layer, skip the entire draw (especially the city windows).
+      const districts = (1 << districtAt((first - .5) * L.spacing)) | (1 << districtAt((last + .5) * L.spacing));
+      L.mesh.visible = Boolean(L.districts & districts);
+      if (!L.mesh.visible) { L.first = null; continue; }
+      const previous = L.first;
       L.first = first;
-      let dirty = false;
-      for (let n = first; n < first + L.count; n++) {
+      const start = previous !== null && first > previous ? Math.max(first, previous + L.count) : first;
+      const stop = previous !== null && first < previous ? Math.min(last, previous) : last;
+      for (let n = start; n < stop; n++) {
         const i = ((n % L.count) + L.count) % L.count;
-        if (L.slots[i] === n) continue;
-        L.slots[i] = n;
         L.place(L.mesh, i, n);
-        dirty = true;
       }
-      if (dirty) {
-        L.mesh.instanceMatrix.needsUpdate = true;
-        if (L.mesh.instanceColor) L.mesh.instanceColor.needsUpdate = true;
-      }
+      L.mesh.instanceMatrix.needsUpdate = true;
+      if (L.mesh.instanceColor) L.mesh.instanceColor.needsUpdate = true;
     }
   }
   function resetScenery() {
-    for (const L of layers) { L.first = null; L.slots.fill(null); }
+    for (const L of layers) L.first = null;
     terrainFirst = null;
   }
 
@@ -501,7 +507,7 @@ export function createWorld(scene, renderer, camera) {
     fill.position.set(x + 30, y + 45, z + 70);
     fill.target.position.set(x, y, z);
 
-    // speed effects: streaks + a gentle field-of-view kick
+    // FOV belongs to the chase camera. The world supplies only peripheral wind.
     const target = THREE.MathUtils.clamp((speed - 22) / 38, 0, 1);
     rush += (target - rush) * Math.min(1, dt * 4);
     streaks.visible = rush > 0.02;
