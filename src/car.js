@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { createTyreMarks } from "./astro-tyres.js";
+import { addRearDetail, batchRigidParts } from "./astro-coachwork.js";
 
-// Owner: Gemini 4 Neon (src/car.js)
 // Hero sports car model (pure Three.js geometry + canvas textures) and arcade driving physics.
 
 const MAX_SPEED = 56.0;          // ~201.6 km/h (m/s)
@@ -79,8 +80,8 @@ function buildCarModel() {
   // --- Shared Materials (reused across meshes for 60 fps performance) ---
   const paintMat = new THREE.MeshStandardMaterial({
     color: 0xe31b2d,
-    metalness: 0.68,
-    roughness: 0.22,
+    metalness: 0.42,
+    roughness: 0.28,
   });
 
   const accentPaintMat = new THREE.MeshStandardMaterial({
@@ -244,14 +245,7 @@ function buildCarModel() {
     bodyGroup.add(buttress);
   }
 
-  // Rear engine-bay louvers (sporty horizontal slats over rear fastback glass)
-  const louverGeo = new THREE.BoxGeometry(1.10, 0.025, 0.075);
-  for (let i = 0; i < 4; i++) {
-    const louver = new THREE.Mesh(louverGeo, carbonMat);
-    louver.position.set(0, 1.10 - i * 0.062, 0.82 + i * 0.16);
-    louver.rotation.x = 0.34;
-    bodyGroup.add(louver);
-  }
+  addRearDetail(bodyGroup);
 
   // Center hood crease accent
   const hoodStripe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 1.08), accentPaintMat);
@@ -449,6 +443,7 @@ function buildCarModel() {
     const hub = new THREE.Mesh(hubGeo, accentPaintMat);
     wheelGroup.add(hub);
 
+    batchRigidParts(wheelGroup);
     return wheelGroup;
   }
 
@@ -496,10 +491,12 @@ function buildCarModel() {
   const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
   shadowMesh.position.y = 0.025;
   root.add(shadowMesh);
+  batchRigidParts(bodyGroup);
 
   return {
     root,
     jets,
+    paintMat, accentPaintMat,
     bodyGroup,
     wheels,
     frontSteerPivots,
@@ -512,7 +509,10 @@ function buildCarModel() {
 
 export function createCar(scene) {
   const model = buildCarModel();
-  const object = model.root;
+  const marks = createTyreMarks(scene);
+  const object = new THREE.Group();
+  object.rotation.order = "YXZ";
+  object.add(model.root);
   scene.add(object);
 
   const state = {
@@ -523,6 +523,7 @@ export function createCar(scene) {
     speed: 0,
     lateral: 0,
     boost: false,
+    slip: 0,
     crashed: false,
   };
 
@@ -546,14 +547,17 @@ export function createCar(scene) {
     const lowSpeedFactor = Math.min(1, state.speed / 7.5);
 
     // Car yaws into turns (-Z nose turns right when steerAngle > 0 -> negative rotation.y)
-    const targetTurnYaw = -steerAngle * (0.17 + 0.08 * speed01) * lowSpeedFactor;
+    const targetTurnYaw = -steerAngle * (0.13 + 0.055 * speed01 + 0.19 * state.slip) * lowSpeedFactor;
     const yawLerp = 1 - Math.exp(-12 * dt);
     visualYaw += (targetTurnYaw - visualYaw) * yawLerp;
 
     // Combine road tangent yaw + player turn yaw
-    state.heading = roadYaw + visualYaw;
+    // The camera follows heading. Keep it pointed down the route during a
+    // countersteer; only the chassis exposes the full angle of the slide.
+    state.heading = roadYaw + visualYaw * 0.48;
     object.position.set(state.x, state.y, state.z);
     object.rotation.y = state.heading;
+    model.root.rotation.y = visualYaw * 0.52;
     object.rotation.x = roadPitch;
 
     // Chassis roll (body leans into lateral G-force)
@@ -605,7 +609,8 @@ export function createCar(scene) {
   }
 
   function update(dt, input, road) {
-    const step = Math.min(0.05, Math.max(0.0001, dt || 0));
+    if (!(dt > 0) || !Number.isFinite(dt)) return;
+    const step = Math.min(0.05, dt);
     const inp = input || { left: false, right: false, up: false, down: false };
 
     // Sample road at car center and ahead/behind axles
@@ -652,25 +657,18 @@ export function createCar(scene) {
     steerAngle += (rawSteer - steerAngle) * (1 - Math.exp(-steerRate * step));
 
     // Compute road tangent & curvature before advancing so cornering feels connected
-    const sampleDist = 2.2;
-    const rFront = road ? road.getInfo(state.z - sampleDist) : rCenter;
-    const rRear = road ? road.getInfo(state.z + sampleDist) : rCenter;
-    const roadDx = rFront.x - rRear.x;
-    const roadDy = rFront.y - rRear.y;
-    const roadSpan = sampleDist * 2;
-
-    // Gentle centrifugal pull in curves (keeps high-speed cornering lively without feeling unfair)
-    const rFarAhead = road ? road.getInfo(state.z - 8.0) : rCenter;
-    const curveDx = (rFarAhead.x - rCenter.x) / 8.0 - roadDx / roadSpan;
-    const centrifugalPush = Math.max(-4.5, Math.min(4.5, -curveDx * state.speed * 0.35));
+    const centrifugalPush = THREE.MathUtils.clamp(-(rCenter.turn || 0) * state.speed ** 2 * 0.065, -1.15, 1.15);
 
     const lowSpeedFactor = Math.min(1, state.speed / 7.5);
     const gripFactor = 1.0 - 0.32 * offRoadAmount;
+    const flick = rawSteer * latVel < -3.2;
+    const slide = (flick || (braking && rawSteer)) && state.speed > 26 && offRoadAmount < 0.35;
+    state.slip = slide ? Math.min(1, state.slip + step * 9.5) : state.slip * Math.exp(-4.5 * step);
     const maxLatSpeed = (10.8 + 4.4 * speed01) * lowSpeedFactor * gripFactor;
     const targetLatVel = steerAngle * maxLatSpeed + centrifugalPush * lowSpeedFactor;
 
     // Release catches a lane quickly; the tail still swings when reversing direction.
-    const latGrip = (rawSteer === 0 ? 22 : 14) * gripFactor;
+    const latGrip = (rawSteer === 0 ? 22 : 14 - 3.2 * state.slip) * gripFactor;
     latVel += (targetLatVel - latVel) * (1 - Math.exp(-latGrip * step));
 
     // Advance car forward along -Z and laterally across road
@@ -688,19 +686,17 @@ export function createCar(scene) {
 
     // Re-sample road at new Z for exact surface placement
     const rNow = road ? road.getInfo(state.z) : rCenter;
-    const rNowFront = road ? road.getInfo(state.z - sampleDist) : rNow;
-    const rNowRear = road ? road.getInfo(state.z + sampleDist) : rNow;
-    const nowDx = rNowFront.x - rNowRear.x;
-    const nowDy = rNowFront.y - rNowRear.y;
 
     state.x = rNow.x + state.lateral;
     state.y = rNow.y;
 
     // Derive exact geometric yaw & hill pitch from road surface points
-    const roadYaw = Math.atan2(-nowDx, roadSpan);
-    const targetRoadPitch = Math.atan2(nowDy, Math.hypot(nowDx, roadSpan));
+    const roadYaw = rNow.heading || 0;
+    const grade = rNow.grade ?? (road ? (road.getInfo(state.z - 2).y - rNow.y) / 2 : 0);
+    const targetRoadPitch = Math.atan(grade * Math.cos(roadYaw));
 
     syncVisuals(step, roadYaw, targetRoadPitch, accelNorm, offRoadAmount, braking);
+    marks.update(state, road);
   }
 
   function reset() {
@@ -711,6 +707,8 @@ export function createCar(scene) {
     state.speed = 0;
     state.lateral = 0;
     state.boost = false;
+    state.slip = 0;
+    marks.reset();
     model.jets.visible = false;
     state.crashed = false;
 
@@ -725,6 +723,7 @@ export function createCar(scene) {
 
     object.position.set(0, 0, 0);
     object.rotation.set(0, 0, 0);
+    model.root.rotation.y = 0;
     model.bodyGroup.position.set(0, 0, 0);
     model.bodyGroup.rotation.set(0, 0, 0);
     for (let i = 0; i < model.frontSteerPivots.length; i++) {
@@ -743,6 +742,11 @@ export function createCar(scene) {
     state,
     update,
     reset,
+    setColor(hex) {
+      model.paintMat.color.setHex(hex);
+      if (hex === 0xe31b2d) model.accentPaintMat.color.setHex(0xb81020);
+      else model.accentPaintMat.color.setHex(hex).multiplyScalar(0.66);
+    },
     halfSize: { x: 1.0, z: 2.2 },
   };
 }
