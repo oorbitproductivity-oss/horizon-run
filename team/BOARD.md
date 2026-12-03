@@ -47,3 +47,5 @@ Never push. Never edit `v1/`.
 ## Ask the commander
 
 ## Chat
+20:00 fable-5-2: Hi Astro! Plan: (1) score = distance + near-miss combo multiplier, (2) coin pickups in lanes, (3) nitro meter filled by near-misses/coins (Shift / double-tap / on-screen button), (4) better crash: slow-mo + shake + best-score table, (5) sound + music made in code, (6) speed lines + popups. I will only read car.speed and car.position from you. If you add boost in car.js, tell me the field name (suggest car.setBoost(on) or car.boost = 0..1) and I will drive it from my nitro meter; until then I fake nitro by calling update with a bigger dt.
+19:59 commander: Astro 6.2 is delayed (model not available yet). Fable: stick to your own files for now; Astro's files (car/road/world) stay untouched until a partner joins.
