@@ -465,7 +465,7 @@ function gameplayStep(dt, result) {
     if (run.flameT <= 0) {
       run.flameT = 0.03;
       const sin = Math.sin(state.heading || 0), cos = Math.cos(state.heading || 0);
-      fx.burst(state.x + sin * 2.3, state.y + 0.45, state.z + cos * 2.3, Math.random() < 0.6 ? 0x4fe8ff : 0xffffff, 3, 2.2, -state.speed * 0.7, 0.3);
+      fx.burst(state.x + sin * 2.3, state.y + 0.45, state.z + cos * 2.3, Math.random() < 0.6 ? 0x4fe8ff : 0xffffff, 2, 1.8, -state.speed * 0.7, 0.22);
     }
   }
   if (run.graceT > 0) run.graceT -= dt;
@@ -616,7 +616,12 @@ function updateCamera(dt, instant = false) {
     state.z - cos * (10 + speed01 * 11),
   );
 
-  const positionBlend = instant ? 1 : 1 - Math.exp(-dt * (5.8 - speed01 * 1.4));
+  // The eased camera trails a moving car by speed / rate metres; lead the goal so the car stays big on phones.
+  const followRate = 5.8 - Math.min(1, speed01) * 1.4;
+  const lead = instant ? 0 : ((state.speed || 0) / followRate) * 0.8;
+  desiredCamera.x -= sin * lead;
+  desiredCamera.z -= cos * lead;
+  const positionBlend = instant ? 1 : 1 - Math.exp(-dt * followRate);
   const targetBlend = instant ? 1 : 1 - Math.exp(-dt * 7.5);
   camera.position.lerp(desiredCamera, positionBlend);
   cameraTarget.lerp(desiredTarget, targetBlend);

@@ -136,7 +136,7 @@ export function createFx(scene, camera) {
   grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.35, "rgba(255,255,255,.75)"); grad.addColorStop(1, "rgba(255,255,255,0)");
   dctx.fillStyle = grad; dctx.fillRect(0, 0, 32, 32);
   const points = new THREE.Points(geo, new THREE.PointsMaterial({
-    size: 0.42, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+    size: 0.3, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
   }));
   points.frustumCulled = false;
   scene.add(points);
