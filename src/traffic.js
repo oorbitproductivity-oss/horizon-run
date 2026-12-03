@@ -231,7 +231,7 @@ export function createTraffic(scene) {
 
   function pickSpeed(distance, truck) {
     const ramp = distance > 3000 ? 1 : distance / 3000;
-    let speed = 12 + ramp * 22 + Math.random() * 5;
+    let speed = 13 + ramp * 9 + Math.random() * 7; // stays well under the player so passes stay fast and risky
     if (truck) speed *= 0.8;
     if (speed > 42) speed = 42;
     return speed;
@@ -553,7 +553,7 @@ export function createTraffic(scene) {
       if (!v.passed && carZ < v.z) {
         v.passed = true;
         const gap = Math.abs(playerLat - v.lateral) - PLAYER_HALF_X - v.halfX;
-        if (gap < 1.75 && carSpeed - v.speed > 3) {
+        if (gap < 2.0 && carSpeed - v.speed > 3) {
           result.nearMiss++;
           if (gap < 0.8) result.nearClose = true;
           result.nearSide = v.lateral >= playerLat ? 1 : -1;
