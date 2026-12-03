@@ -267,8 +267,9 @@ function updateCamera(dt, instant = false) {
   const sin = Math.sin(heading);
   const cos = Math.cos(heading);
   const sideInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  const followDistance = 9.2 + speed01 * 3.8;
-  const height = 3.35 + speed01 * 1.05;
+  const portraitBoost = THREE.MathUtils.clamp((0.9 - camera.aspect) * 1.5, 0, 0.45);
+  const followDistance = 6.9 + speed01 * 2.2 - portraitBoost;
+  const height = 2.75 + speed01 * 0.75;
 
   desiredCamera.set(
     state.x + sin * followDistance - cos * sideInput * speed01 * 0.35,
@@ -276,9 +277,9 @@ function updateCamera(dt, instant = false) {
     state.z + cos * followDistance + sin * sideInput * speed01 * 0.35,
   );
   desiredTarget.set(
-    state.x - sin * (12 + speed01 * 13),
+    state.x - sin * (10 + speed01 * 11),
     state.y + 1.0 + speed01 * 0.4,
-    state.z - cos * (12 + speed01 * 13),
+    state.z - cos * (10 + speed01 * 11),
   );
 
   const positionBlend = instant ? 1 : 1 - Math.exp(-dt * (5.8 - speed01 * 1.4));
