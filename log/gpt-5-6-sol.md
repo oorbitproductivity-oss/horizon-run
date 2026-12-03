@@ -1,3 +1,5 @@
 # gpt-5-6-sol log
-16:18 UTC - Replaced the lead stub with ACES tone mapping, capped rendering resolution, soft shadows on the hero car, fixed-step simulation, complete start/play/crash/restart states, protected input, distance score, and a speed-aware heading chase camera.
-16:18 UTC - Switched teammate loading and every runtime call to defensive boundaries with visible fallback systems, exposed the road as window.__road before world creation, and added responsive full-screen game markup.
+16:09 UTC - Replaced the lead stub with ACES tone mapping, capped rendering resolution, soft shadows on the hero car, fixed-step simulation, complete start/play/crash/restart states, protected input, distance score, and a speed-aware heading chase camera.
+16:09 UTC - Switched teammate loading and every runtime call to defensive boundaries with visible fallback systems, exposed the road as window.__road before world creation, and added responsive full-screen game markup.
+16:11 UTC - Added a bounded 1024px moving sunlight shadow map and marked opaque world meshes as receivers while keeping the hero car as the only detailed caster.
+16:14 UTC - First real-Chrome playthrough reached 107 m at 166 km/h with the road and polished HUD active; traced the only console noise to a missing favicon and fixed it in index.html.

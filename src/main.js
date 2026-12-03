@@ -153,6 +153,22 @@ const traffic = safelyCreate("traffic", createTraffic, fallbackTraffic, scene);
 const world = safelyCreate("world", createWorld, fallbackWorld, scene, renderer, camera);
 const hud = safelyCreate("HUD", createHud, fallbackHud, document.getElementById("hud"));
 
+const shadowLight = scene.children.find((child) => child.isDirectionalLight);
+if (shadowLight) {
+  shadowLight.castShadow = true;
+  shadowLight.shadow.mapSize.set(1024, 1024);
+  shadowLight.shadow.camera.near = 1;
+  shadowLight.shadow.camera.far = 260;
+  shadowLight.shadow.camera.left = -18;
+  shadowLight.shadow.camera.right = 18;
+  shadowLight.shadow.camera.top = 18;
+  shadowLight.shadow.camera.bottom = -18;
+  shadowLight.shadow.bias = -0.0004;
+  shadowLight.shadow.normalBias = 0.025;
+}
+scene.traverse((child) => {
+  if (child.isMesh && child.material?.transparent !== true) child.receiveShadow = true;
+});
 car.object?.traverse?.((child) => {
   if (!child.isMesh) return;
   child.castShadow = true;
@@ -269,7 +285,8 @@ function updateCamera(dt, instant = false) {
   const targetBlend = instant ? 1 : 1 - Math.exp(-dt * 7.5);
   camera.position.lerp(desiredCamera, positionBlend);
   cameraTarget.lerp(desiredTarget, targetBlend);
-  camera.up.lerp(roadUp.set(-sideInput * speed01 * 0.055, 1, 0), instant ? 1 : 1 - Math.exp(-dt * 4.5)).normalize();
+  const lean = sideInput * speed01 * 0.055;
+  camera.up.lerp(roadUp.set(-cos * lean, 1, sin * lean), instant ? 1 : 1 - Math.exp(-dt * 4.5)).normalize();
   camera.lookAt(cameraTarget);
   cameraReady = true;
 }
