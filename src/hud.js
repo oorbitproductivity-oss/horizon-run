@@ -127,6 +127,14 @@ export function createHud(root) {
     .hr-hud .hr-sw.lock{filter:saturate(.35) brightness(.5);cursor:default;text-shadow:0 1px 2px #000}
     .hr-hud .hr-sw.new{animation:hr-pulse .6s ease-in-out infinite}
     .hr-hud .hr-garage .hr-label b{color:var(--accent2)}
+    @media (orientation:landscape){
+      .hr-hud .hr-speed{left:clamp(84px,9vw,130px);transform:none;width:clamp(130px,17vw,200px)}
+      .hr-hud .hr-nitro{bottom:clamp(18px,4vh,34px)}
+      .hr-hud .hr-combo{top:clamp(84px,16vh,150px)}
+      .hr-hud .hr-mission{top:clamp(14px,3vh,26px)}
+      .hr-hud .hr-toast{top:34%}
+      .hr-hud .hr-pops{top:46%}
+    }
     @media (orientation:portrait){
       .hr-hud .hr-speed{width:clamp(130px,42vw,200px);bottom:clamp(12px,4vh,26px)}
       .hr-hud .hr-top{padding:clamp(8px,2.6vw,18px) clamp(10px,3.4vw,22px)}
@@ -438,7 +446,7 @@ export function createHud(root) {
       <div class="hr-how">
         <div>${isTouch ? "<b>Hold</b> the screen to drive. Hold the <b>left / right</b> side to steer." : "<b>Arrows / WASD</b> to drive and steer."}</div>
         <div>Squeeze past traffic for a <b>NEAR MISS</b> and build your <b>COMBO</b>.</div>
-        <div class="n">Fill the <b>NITRO</b> bar, then ${isTouch ? "tap <b>NITRO</b>" : "press <b>Space</b>"} to <b>smash through</b> everything.</div>
+        <div class="n">Fill the <b>NITRO</b> bar, then ${isTouch ? "tap <b>NITRO</b> or swipe up" : "press <b>Space</b>"} to <b>smash through</b> everything.</div>
       </div>
       ${best ? `<div class="hr-stat"><div class="hr-label">Your best</div><div class="hr-num best">${fmt(best)}</div></div>` : ``}
       <div class="hr-cta">${isTouch ? "Tap to drive" : "Press Space to drive"}</div>`;

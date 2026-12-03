@@ -221,9 +221,20 @@ function applyTouches() {
     else if (x > innerWidth * 2 / 3) input.right = true;
   }
 }
-addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; touches.set(e.pointerId, e.clientX); applyTouches(); });
-addEventListener("pointermove", (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, e.clientX); applyTouches(); });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (touches.delete(e.pointerId)) applyTouches(); });
+// A quick swipe up also fires nitro, so a steering thumb never has to leave the screen.
+const swipes = new Map();
+addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; touches.set(e.pointerId, e.clientX); swipes.set(e.pointerId, { y: e.clientY, t: performance.now() }); applyTouches(); });
+addEventListener("pointermove", (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, e.clientX);
+  const sw = swipes.get(e.pointerId);
+  if (sw) {
+    if (performance.now() - sw.t > 350) { sw.y = e.clientY; sw.t = performance.now(); }
+    else if (sw.y - e.clientY > Math.max(70, innerHeight * 0.09)) { sw.y = e.clientY; sw.t = performance.now(); fireNitro(); }
+  }
+  applyTouches();
+});
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { swipes.delete(e.pointerId); if (touches.delete(e.pointerId)) applyTouches(); });
 document.addEventListener("visibilitychange", () => {
   clearInput();
   audio.music(!document.hidden && gameState === "playing");
@@ -431,13 +442,13 @@ function gameplayStep(dt, result) {
   }
   if (run.nitroOn) {
     run.nitro -= dt / NITRO_TIME;
-    if (run.nitro <= 0) { run.nitro = 0; run.nitroOn = false; run.graceT = 0.7; audio.nitro(false); }
+    if (run.nitro <= 0) { run.nitro = 0; run.nitroOn = false; run.graceT = 1.0; audio.nitro(false); }
     // Blue flame out of the back of the car.
     run.flameT -= dt;
     if (run.flameT <= 0) {
       run.flameT = 0.03;
       const sin = Math.sin(state.heading || 0), cos = Math.cos(state.heading || 0);
-      fx.burst(state.x + sin * 2.3, state.y + 0.45, state.z + cos * 2.3, Math.random() < 0.5 ? 0x4fe8ff : 0xffffff, 3, 2.2, -state.speed * 0.55);
+      fx.burst(state.x + sin * 2.3, state.y + 0.45, state.z + cos * 2.3, Math.random() < 0.6 ? 0x4fe8ff : 0xffffff, 3, 2.2, -state.speed * 0.7, 0.3);
     }
   }
   if (run.graceT > 0) run.graceT -= dt;
@@ -570,7 +581,7 @@ function updateCamera(dt, instant = false) {
   const cos = Math.cos(heading);
   const sideInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const portraitBoost = THREE.MathUtils.clamp((0.9 - camera.aspect) * 1.5, 0, 0.45);
-  const followDistance = 6.9 + speed01 * 2.2 - portraitBoost;
+  const followDistance = 6.5 + speed01 * 1.9 - portraitBoost;
   const height = 2.75 + speed01 * 0.75;
 
   desiredCamera.set(

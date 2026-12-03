@@ -144,7 +144,7 @@ export function createFx(scene, camera) {
   let cursor = 0;
   const tmp = new THREE.Color();
 
-  function burst(x, y, z, color, count, power, forward) {
+  function burst(x, y, z, color, count, power, forward, lifeScale) {
     tmp.set(color);
     for (let n = 0; n < count; n++) {
       const i = cursor;
@@ -157,7 +157,7 @@ export function createFx(scene, camera) {
       vel[i * 3 + 1] = up * sp * 1.1 + 1;
       vel[i * 3 + 2] = Math.sin(a) * sp + (forward || 0);
       base[i * 3] = tmp.r; base[i * 3 + 1] = tmp.g; base[i * 3 + 2] = tmp.b;
-      life[i] = 0.45 + Math.random() * 0.55;
+      life[i] = (0.45 + Math.random() * 0.55) * (lifeScale || 1);
     }
   }
 
