@@ -626,7 +626,7 @@ export function createCar(scene) {
     const roadWidth = rCenter.width || 14;
     const roadHalf = roadWidth * 0.5;
     const asphaltLimit = Math.max(1.5, roadHalf - 0.85);
-    const maxLateral = roadHalf + 3.2;
+    const maxLateral = rCenter.lateralLimit ?? roadHalf + 3.2;
 
     // Detect off-road (grass) fraction: 0 = on asphalt, 1 = fully on grass
     const absLat = Math.abs(state.lateral);
