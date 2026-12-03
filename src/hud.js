@@ -322,7 +322,7 @@ export function createHud(root) {
   function setGarage(api) { garage = api; }
 
   let cb = null, armAt = 0;
-  const trigger = () => { if (cb && performance.now() >= armAt) { const f = cb; cb = null; screen.classList.remove("show"); f(); } };
+  const trigger = () => { try { ensureAudio(); if (actx && actx.state === "suspended") actx.resume(); } catch (e) {} if (cb && performance.now() >= armAt) { const f = cb; cb = null; screen.classList.remove("show"); f(); } };
   addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); trigger(); }
   });

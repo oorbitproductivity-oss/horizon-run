@@ -25,7 +25,7 @@ export function createAudio() {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { ctx = null; }
   }
-  for (const type of ["keydown", "pointerdown", "touchstart"]) addEventListener(type, unlock, { passive: true });
+  for (const type of ["keydown", "pointerdown", "touchstart", "touchend", "click"]) addEventListener(type, unlock, { passive: true });
 
   function tone(type, f0, f1, t, dur, vol, bus) {
     const o = ctx.createOscillator(), g = ctx.createGain();
