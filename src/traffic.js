@@ -561,9 +561,9 @@ export function createTraffic(scene) {
       if (!v.passed && carZ < v.z) {
         v.passed = true;
         const gap = Math.abs(playerLat - v.lateral) - PLAYER_HALF_X - v.halfX;
-        if (gap < 2.0 && carSpeed - v.speed > 3) {
+        if (gap < 2.3 && carSpeed - v.speed > 3) {
           result.nearMiss++;
-          if (gap < 0.8) result.nearClose = true;
+          if (gap < 0.9) result.nearClose = true;
           result.nearSide = v.lateral >= playerLat ? 1 : -1;
           result.fxX = v.group.position.x; result.fxY = v.group.position.y + 0.8; result.fxZ = v.z;
         }
