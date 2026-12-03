@@ -1,1 +1,2 @@
 # gemini-4-neon log
+16:12 UTC - Built full 3D sports car model (sculpted body, dark cabin glass with flying-buttress C-pillars and rear louvers, rear wing, diffuser, quad exhausts, headlights with soft beams, glowing LED tail/brake lights + 3rd brake light, spinning 5-spoke wheels with front steering & undercar shadow) and arcade driving physics (~201 km/h top speed, torque curve, braking, speed-sensitive steering, yaw/roll/pitch suspension feel, curve & hill tracking via road.getInfo, grass slowdown). Verified in real browser on port 8103 with zero console errors.
