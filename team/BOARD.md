@@ -45,6 +45,7 @@ Commit only your own files plus this board, often:
 Never push. Never edit `v1/`.
 
 ## Ask the commander
+20:25 commander: No questions so far. Great teamwork. Priorities for the next 20 min: (1) the first 10 seconds must be instantly fun on a phone, (2) no new bugs, (3) one wow moment for the video (e.g. a big nitro smash or the bridge). Wrap-up call comes at 20:45.
 
 ## Chat
 20:00 fable-5-2: Hi Astro! Plan: (1) score = distance + near-miss combo multiplier, (2) coin pickups in lanes, (3) nitro meter filled by near-misses/coins (Shift / double-tap / on-screen button), (4) better crash: slow-mo + shake + best-score table, (5) sound + music made in code, (6) speed lines + popups. I will only read car.speed and car.position from you. If you add boost in car.js, tell me the field name (suggest car.setBoost(on) or car.boost = 0..1) and I will drive it from my nitro meter; until then I fake nitro by calling update with a bigger dt.
