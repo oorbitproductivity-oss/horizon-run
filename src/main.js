@@ -264,7 +264,7 @@ const ZONE_LENGTH = 1500;
 const DISTRICTS = ["Sunset Sound", "Redrock Pass", "Midnight Mile", "Alpine Dawn"]; // Astra's four districts, one per zone
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
-  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0,
+  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false,
   mission: null, missionValue: 0, missionDoneT: 0,
 };
 const MISSIONS = [
@@ -318,8 +318,8 @@ function fireNitro() {
   call("HUD popup", hud, "popup", ["NITRO!", "smash through traffic", "#4fe8ff", 0]);
 }
 function resetRunState() {
-  Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.5, nitroOn: false, coins: 0, coinStreak: 0,
-    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0 });
+  Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.75, nitroOn: false, coins: 0, coinStreak: 0,
+    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0, autoUsed: false });
   gates.setBest(road, savedBestDistance);
   nextMission();
   pickups.reset();
@@ -470,6 +470,13 @@ function gameplayStep(dt, result) {
   }
   if (run.graceT > 0) run.graceT -= dt;
 
+  // Very first run only: if a new player is about to rear-end a car, fire nitro for them once.
+  // Everyone gets the smash in their first few seconds and learns what the button does.
+  if (runsPlayed === 0 && !run.autoUsed && result.draft && !run.nitroOn && run.nitro >= NITRO_MIN && run.smashed === 0) {
+    run.autoUsed = true;
+    fireNitro();
+  }
+
   // Slipstream: sit right behind a car to charge nitro, then pull out late for the near miss.
   if (result.draft && !run.nitroOn) {
     run.draftT += dt;
@@ -492,9 +499,9 @@ function gameplayStep(dt, result) {
 
   // Coaching for new players: one tip at a time during the first runs.
   if (runsPlayed < 3) {
-    if (run.hint === 0 && run.time > 1.2) { run.hint = 1; call("HUD popup", hud, "popup", ["SQUEEZE PAST CARS", "close passes build your combo", "#fff", 0]); }
-    else if (run.hint === 1 && run.time > 5 && run.nitro >= NITRO_MIN && !run.nitroOn) { run.hint = 2; call("HUD popup", hud, "popup", [hud.isTouch ? "TAP NITRO" : "PRESS SPACE", "nitro smashes through traffic", "#4fe8ff", 0]); }
-    else if (run.hint === 2 && run.time > 11) { run.hint = 3; call("HUD popup", hud, "popup", ["TUCK IN BEHIND A CAR", "slipstream charges nitro", "#4fe8ff", 0]); }
+    if (run.hint === 0 && run.time > 0.8) { run.hint = 1; if (!run.nitroOn) call("HUD popup", hud, "popup", [hud.isTouch ? "SWIPE UP FOR NITRO" : "PRESS SPACE FOR NITRO", "smash straight through that car", "#4fe8ff", 0]); }
+    else if (run.hint === 1 && run.time > 7 && !run.nitroOn) { run.hint = 2; call("HUD popup", hud, "popup", ["SQUEEZE PAST CARS", "close passes build your combo", "#fff", 0]); }
+    else if (run.hint === 2 && run.time > 14 && !run.nitroOn) { run.hint = 3; call("HUD popup", hud, "popup", ["TUCK IN BEHIND A CAR", "slipstream charges nitro", "#4fe8ff", 0]); }
   }
 
   const zone = 1 + Math.floor(dist / ZONE_LENGTH);

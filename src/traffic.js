@@ -309,7 +309,10 @@ export function createTraffic(scene) {
     for (let i = 0; i < plan.length; i++) {
       const item = plan[i];
       const z = carZ - item.ahead;
-      if (!blocked(z, item.lane, laneWidth, null, 20)) launch(road, z, item.lane, item.kind, distance);
+      if (!blocked(z, item.lane, laneWidth, null, 20) && launch(road, z, item.lane, item.kind, distance) && i === 0) {
+        // The opening car holds the centre lane so a straight-line nitro start always gets its smash.
+        active[active.length - 1].cooldown = 30;
+      }
     }
   }
 
