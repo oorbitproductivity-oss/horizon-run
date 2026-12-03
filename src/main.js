@@ -240,10 +240,10 @@ let bestDistance = 0;
 const audio = createAudio();
 const pickups = createPickups(scene);
 const fx = createFx(scene, camera);
-const NITRO_TIME = 4.2;      // seconds a full bar lasts
+const NITRO_TIME = 3.6;      // seconds a full bar lasts
 const NITRO_MIN = 0.3;       // bar needed to fire
 const NITRO_WARP = 1.4;      // how much faster the car runs on nitro
-const COMBO_TIME = 5.5;
+const COMBO_TIME = 4.5;
 const ZONE_LENGTH = 1500;
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
@@ -273,7 +273,7 @@ function missionProgress(key, amount, absolute) {
     const bonus = 500 + run.missions * 250;
     run.missions++;
     run.points += bonus;
-    run.nitro = Math.min(1, run.nitro + 0.35);
+    if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.25);
     run.missionDoneT = 1.6;
     call("HUD mission", hud, "setMission", [`Done! +${bonus}`, 1, true]);
     call("HUD popup", hud, "popup", ["MISSION DONE", `+${bonus} and nitro`, "#3aff8a", 0]);
@@ -317,7 +317,7 @@ function gameplayStep(dt, result) {
       run.nearMisses++;
       const pts = (result.nearClose ? 200 : 100) * run.combo;
       run.points += pts;
-      run.nitro = Math.min(1, run.nitro + (result.nearClose ? 0.26 : 0.18));
+      if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + (result.nearClose ? 0.24 : 0.16));
       call("HUD popup", hud, "popup", [result.nearClose ? "INSANE!" : "NEAR MISS", `+${pts}`, result.nearClose ? "#ff5a3c" : "#ffd23a", result.nearSide]);
       missionProgress("near", 1);
     }
@@ -347,23 +347,23 @@ function gameplayStep(dt, result) {
     run.coinStreak = run.coinStreakT > 0 ? run.coinStreak + got.coins : 1;
     run.coinStreakT = 0.9;
     run.points += 25 * run.combo * got.coins;
-    if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.035 * got.coins);
-    if (run.combo > 1) run.comboT = Math.min(COMBO_TIME, run.comboT + 0.6);
+    if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.02 * got.coins);
+    if (run.combo > 1) run.comboT = Math.min(COMBO_TIME, run.comboT + 0.25);
     audio.coin(run.coinStreak);
     fx.burst(got.x, got.y, got.z, 0xffd23a, 8, 5, -state.speed);
     missionProgress("coins", got.coins);
   }
   if (got.cans > 0) {
-    run.nitro = Math.min(1, run.nitro + 0.5);
+    run.nitro = Math.min(1, run.nitro + 0.4);
     run.points += 150 * run.combo;
     audio.reward();
-    call("HUD popup", hud, "popup", ["NITRO +50%", "", "#4fe8ff", 0]);
+    call("HUD popup", hud, "popup", ["NITRO +40%", "", "#4fe8ff", 0]);
     fx.burst(got.x, got.y, got.z, 0x4fe8ff, 26, 9, -state.speed);
   }
   if (run.coinStreakT > 0) run.coinStreakT -= dt;
 
   if (run.combo > 1) {
-    run.comboT -= dt * (run.nitroOn ? 0.35 : 1);
+    run.comboT -= dt * (run.nitroOn ? 0.6 : 1);
     if (run.comboT <= 0) { run.combo = 1; audio.comboLost(); }
   }
   if (run.nitroOn) {
@@ -378,14 +378,14 @@ function gameplayStep(dt, result) {
     run.zone = zone;
     const bonus = 1000 * (zone - 1);
     run.points += bonus;
-    run.nitro = Math.min(1, run.nitro + 0.25);
+    if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.25);
     call("HUD toast", hud, "toast", [`ZONE ${zone}`, `+${bonus} bonus - traffic gets thicker`]);
     audio.reward();
   }
   score = Math.floor(run.points);
 }
 function medalFor(points) {
-  return points >= 60000 ? "Legend of the horizon" : points >= 30000 ? "Road ace" : points >= 12000 ? "Lane splitter" : points >= 4000 ? "Sunday driver" : "Learner plates";
+  return points >= 150000 ? "Legend of the horizon" : points >= 70000 ? "Road ace" : points >= 25000 ? "Lane splitter" : points >= 8000 ? "Sunday driver" : "Learner plates";
 }
 let lastTime = performance.now();
 let accumulator = 0;
