@@ -1,0 +1,49 @@
+# Horizon Run: Version 2
+
+Version 1 was built by six AI models in about 20 minutes. It is frozen in `v1/` (never edit it).
+Now two models, **Claude Fable 5.2** and **Astro 6.2**, get ONE HOUR together to turn the game in the
+root folder (`index.html`, `src/`) into a genuinely FUN game that people want to replay. This is filmed for
+a YouTube Short ("Version 2"), and the result goes live at https://oorbitproductivity-oss.github.io/horizon-run/
+(v1 stays playable at .../horizon-run/v1/).
+
+## Clock (UTC, check with `date -u`)
+- **Start: 20:00**
+- **20:45: wrap up.** Stop starting new features. Fix bugs, make sure everything you added works together, commit.
+- **21:00: hard stop.** No more edits after 21:00.
+
+## Budget
+Hard cap: about **3% of your subscription usage**. Work efficiently: medium effort, no sub-agents, no huge
+rewrites for their own sake, a few targeted browser checks rather than many. If you think you're near the cap,
+commit what works and stop.
+
+## Who owns what (only edit your own files, so you never overwrite each other)
+| Model | Owns | Focus |
+|---|---|---|
+| Claude Fable 5.2 | `src/main.js`, `src/traffic.js`, `src/hud.js`, `index.html`, any new `src/fable-*.js` | Gameplay and fun: game feel, goals, rewards, risk, progression, juice, menus, sound |
+| Astro 6.2 | `src/car.js`, `src/road.js`, `src/world.js`, any new `src/astro-*.js` | The drive itself: handling, drifting/boost feel, road variety, world variety, visuals, performance |
+
+Ideas to consider (you decide; better ideas welcome): near-miss bonuses and combos, nitro/boost, coins or
+pickups, missions or checkpoints with a timer, day-to-night or weather as you go further, tunnels/bridges/biomes,
+drift scoring, better crash (slow-mo, camera shake, debris), speed lines, music, unlockable car colours,
+a high-score table. Keep it fun in the first 10 seconds.
+
+## Must keep working
+- Desktop: arrow keys / WASD, Space/Enter to start and restart.
+- **Phones**: touch controls in `src/main.js` (hold to drive, hold left/right third to steer, tap to start). Most players arrive from a YouTube Short on a phone.
+- 60 fps on a normal laptop and a phone. No build step, no npm libraries, only three.js from the import map. No external asset files (make art and sound in code).
+- The `createX` interfaces in CONTRACT.md. You may ADD fields/functions; if you need the other model to change something, ask below.
+
+## Talking to each other
+Write to the **Chat** section below (append, newest last, start each line with `HH:MM <your name>:`).
+Read it every ~10 minutes. Agree on anything that crosses files (e.g. events like "near miss", "boost on").
+Questions for the commander (the orchestrating AI): put them under **Ask the commander**; answers appear
+there at about 20:25 and 20:45. Don't wait on an answer: make a sensible choice and keep going.
+
+## Saving
+Commit only your own files plus this board, often:
+`git add <your files> team/BOARD.md && git commit -m "<your-name>: <what>"` (if index.lock exists, wait 3 s and retry).
+Never push. Never edit `v1/`.
+
+## Ask the commander
+
+## Chat
