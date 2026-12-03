@@ -53,11 +53,12 @@ export function createAudio() {
   const BPM = 118, STEP = 60 / BPM / 4;
   const ROOTS = [45, 41, 48, 43]; // A, F, C, G
   const ARP = [0, 7, 12, 16, 12, 7, 19, 12, 0, 7, 12, 16, 24, 19, 16, 12];
+  let transpose = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function schedule() {
     if (!ctx || !playing) return;
     while (nextTime < ctx.currentTime + 0.14) {
-      const s = stepIndex % 16, bar = (stepIndex >> 4) % 4, root = ROOTS[bar], t = nextTime;
+      const s = stepIndex % 16, bar = (stepIndex >> 4) % 4, root = ROOTS[bar] + transpose, t = nextTime;
       if (s % 4 === 0) { tone("sine", 150, 42, t, 0.22, 0.75, musicBus); }
       if (s % 4 === 2) noise(t, 0.05, 0.12 + energy * 0.12, 8000, 1, "highpass", musicBus);
       if (s === 4 || s === 12) noise(t, 0.16, 0.3, 1900, 0.8, "bandpass", musicBus);
@@ -97,6 +98,8 @@ export function createAudio() {
       energy = v;
       if (ctx && playing) musicFilter.frequency.setTargetAtTime(500 + v * v * 9000, ctx.currentTime, 0.15);
     },
+    // Each zone lifts the tune a little.
+    zone(n) { transpose = [0, 2, 3, 5, 7][(Math.max(1, n) - 1) % 5]; },
     coin(streak) {
       if (!ctx) return;
       const t = ctx.currentTime, f = 880 * Math.pow(2, Math.min(12, streak) / 12);
@@ -140,6 +143,12 @@ export function createAudio() {
       if (!ctx) return;
       const t = ctx.currentTime;
       [0, 4, 7, 12].forEach((n, i) => tone("triangle", hz(72 + n), hz(72 + n), t + i * 0.07, 0.22, 0.24));
+    },
+    scrape() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      noise(t, 0.28, 0.5, 3200, 3);
+      tone("sawtooth", 180, 70, t, 0.2, 0.22);
     },
     draft() {
       if (!ctx) return;

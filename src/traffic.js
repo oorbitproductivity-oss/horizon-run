@@ -62,7 +62,7 @@ const MAT = {
 };
 
 const FALLBACK = { x: 0, y: 0, heading: 0, width: 14 };
-const result = { hit: false, nearMiss: 0, nearClose: false, nearSide: 0, smashed: 0, draft: false, fxX: 0, fxY: 0, fxZ: 0 };
+const result = { hit: false, nearMiss: 0, nearClose: false, nearSide: 0, smashed: 0, draft: false, scrape: 0, scrapeDepth: 0, fxX: 0, fxY: 0, fxZ: 0 };
 
 function mesh(parent, geometry, material, x, y, z) {
   const m = new THREE.Mesh(geometry, material);
@@ -537,12 +537,20 @@ export function createTraffic(scene) {
     result.nearClose = false;
     result.smashed = 0;
     result.draft = false;
+    result.scrape = 0;
     for (let i = active.length - 1; i >= 0; i--) {
       const v = active[i];
       pose(v, road);
       if (overlaps(v, carZ, playerLat)) {
         result.fxX = v.group.position.x; result.fxY = v.group.position.y + 0.8; result.fxZ = v.z;
+        // A glancing side touch is survivable: main.js shoves the player off and breaks the combo.
+        const depth = PLAYER_HALF_X + v.halfX - 0.06 - Math.abs(playerLat - v.lateral);
         if (smash) { result.smashed++; fling(v, i, carSpeed, playerLat, 1); }
+        else if (depth < 0.55 && !hit) {
+          result.scrape = playerLat >= v.lateral ? 1 : -1;
+          result.scrapeDepth = depth;
+          v.passed = true;
+        }
         else if (!hit) { hit = true; fling(v, i, carSpeed, playerLat, 0.45); }
         continue;
       }

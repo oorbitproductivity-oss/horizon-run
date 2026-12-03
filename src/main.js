@@ -264,7 +264,7 @@ const COMBO_TIME = 4.5;
 const ZONE_LENGTH = 1500;
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
-  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0,
+  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0,
   mission: null, missionValue: 0, missionDoneT: 0,
 };
 const MISSIONS = [
@@ -319,10 +319,11 @@ function fireNitro() {
 }
 function resetRunState() {
   Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.5, nitroOn: false, coins: 0, coinStreak: 0,
-    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0 });
+    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0, slowT: 0, hint: 0, spin: 0, scrapeT: 0, scrapes: 0 });
   gates.setBest(road, savedBestDistance);
   nextMission();
   pickups.reset();
+  audio.zone(1);
   audio.nitro(false);
 }
 // Garage: paint colours unlock as you bank coins across runs.
@@ -398,6 +399,22 @@ function gameplayStep(dt, result) {
     run.shake = Math.max(run.shake, result.nearClose ? 0.45 : 0.25);
     if (result.nearClose) run.slowT = 0.22;
     fx.burst(result.fxX, result.fxY, state.z, 0xffd23a, 14, 7, -state.speed * 0.8);
+  }
+  if (run.scrapeT > 0) run.scrapeT -= dt;
+  if (result.scrape) {
+    // Paint-swap: shove the car clear, lose some speed and the combo, but keep driving.
+    state.lateral += result.scrape * (result.scrapeDepth + 0.14);
+    fx.burst(state.x - result.scrape * 0.9, state.y + 0.6, state.z, 0xffb347, 5, 6, -state.speed * 0.85, 0.5);
+    if (run.scrapeT <= 0) {
+      run.scrapeT = 0.6;
+      run.scrapes++;
+      state.speed *= 0.88;
+      run.shake = Math.max(run.shake, 0.7);
+      call("HUD popup", hud, "popup", ["SCRAPE!", run.combo > 1 ? "combo lost" : "too close", "#ff5a3c", -result.scrape]);
+      if (run.combo > 1) { run.combo = 1; run.comboT = 0; }
+      audio.scrape();
+      try { navigator.vibrate?.(60); } catch (e) {}
+    }
   }
   if (result.smashed > 0) {
     for (let i = 0; i < result.smashed; i++) {
@@ -483,6 +500,7 @@ function gameplayStep(dt, result) {
   const zone = 1 + Math.floor(dist / ZONE_LENGTH);
   if (zone > run.zone) {
     run.zone = zone;
+    audio.zone(zone);
     const bonus = 1000 * (zone - 1);
     run.points += bonus;
     if (!run.nitroOn) run.nitro = Math.min(1, run.nitro + 0.25);
