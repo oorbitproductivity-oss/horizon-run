@@ -66,6 +66,7 @@ export function createHud(root) {
     .hr-hud .hr-combo.on{opacity:1}
     .hr-hud .hr-combo-x{font-size:clamp(40px,12vw,76px);font-weight:900;font-style:italic;line-height:1;
       color:#fff;text-shadow:0 0 18px #ff5a3c,0 0 44px rgba(255,90,60,.7),0 3px 0 #b3261a}
+    .hr-hud .hr-combo.max .hr-combo-x{color:#fff3b0;text-shadow:0 0 18px #ffd23a,0 0 50px #ff9a00,0 3px 0 #b3661a}
     .hr-hud .hr-combo-x.bump{animation:hr-pop .28s ease-out}
     .hr-hud .hr-combo-l{font-size:clamp(9px,2.4vw,12px);letter-spacing:.3em;color:rgba(255,255,255,.75);margin-top:2px}
     .hr-hud .hr-combo-b{width:clamp(90px,26vw,150px);height:5px;border-radius:5px;margin-top:6px;background:rgba(255,255,255,.18);overflow:hidden}
@@ -80,7 +81,7 @@ export function createHud(root) {
       30%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-90px) scale(.95)}}
     .hr-hud .hr-toast{position:absolute;left:0;right:0;top:27%;text-align:center;font-weight:900;letter-spacing:.2em;
       font-size:clamp(22px,7vw,46px);color:#fff;text-shadow:0 0 24px #19b8ff,0 3px 0 rgba(0,0,0,.5);opacity:0;pointer-events:none}
-    .hr-hud .hr-toast small{display:block;font-size:.42em;letter-spacing:.3em;color:#ffd23a;margin-top:6px}
+    .hr-hud .hr-toast small{display:block;font-size:.4em;letter-spacing:.14em;color:#ffd23a;margin-top:6px}
     .hr-hud .hr-toast.show{animation:hr-toast 2.2s ease-out both}
     @keyframes hr-toast{0%{opacity:0;transform:scale(1.6);letter-spacing:.6em}14%{opacity:1;transform:scale(1);letter-spacing:.2em}78%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
     .hr-hud .hr-nitro{position:absolute;left:50%;transform:translateX(-50%);bottom:clamp(128px,36vw,218px);
@@ -117,6 +118,15 @@ export function createHud(root) {
     .hr-hud .hr-medal{font-size:clamp(13px,3.4vw,17px);letter-spacing:.18em;font-weight:800;color:#4fe8ff;text-transform:uppercase}
     .hr-hud .hr-big{font-size:clamp(44px,14vw,84px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
       background:linear-gradient(180deg,#fff,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .hr-hud .hr-garage{display:flex;flex-direction:column;align-items:center;gap:7px}
+    .hr-hud .hr-swatches{display:flex;gap:clamp(4px,1.4vw,7px);flex-wrap:wrap;justify-content:center;max-width:min(88vw,400px)}
+    .hr-hud .hr-sw{width:clamp(28px,8.6vw,40px);height:clamp(28px,8.6vw,40px);border-radius:50%;border:2px solid rgba(255,255,255,.35);
+      position:relative;cursor:pointer;padding:0;display:grid;place-items:center;font:700 9px/1 inherit;color:#fff;
+      -webkit-tap-highlight-color:transparent;box-shadow:inset 0 -6px 10px rgba(0,0,0,.35),inset 0 5px 8px rgba(255,255,255,.3)}
+    .hr-hud .hr-sw.sel{border-color:#fff;box-shadow:0 0 0 3px var(--accent2),inset 0 -6px 10px rgba(0,0,0,.35)}
+    .hr-hud .hr-sw.lock{filter:saturate(.35) brightness(.5);cursor:default;text-shadow:0 1px 2px #000}
+    .hr-hud .hr-sw.new{animation:hr-pulse .6s ease-in-out infinite}
+    .hr-hud .hr-garage .hr-label b{color:var(--accent2)}
     @media (orientation:portrait){
       .hr-hud .hr-speed{width:clamp(130px,42vw,200px);bottom:clamp(12px,4vh,26px)}
       .hr-hud .hr-top{padding:clamp(8px,2.6vw,18px) clamp(10px,3.4vw,22px)}
@@ -235,6 +245,7 @@ export function createHud(root) {
   function setCombo(mult, left01) {
     if (mult !== lastCombo) {
       comboEl.classList.toggle("on", mult > 1);
+      comboEl.classList.toggle("max", mult >= 10);
       if (mult > 1) {
         comboX.textContent = "x" + mult;
         if (mult > lastCombo) { comboX.classList.remove("bump"); void comboX.offsetWidth; comboX.classList.add("bump"); }
@@ -272,6 +283,35 @@ export function createHud(root) {
   }
   function setPlaying(on) { hud.classList.toggle("playing", !!on); }
   function setHandlers(h) { onNitro = h.nitro; onMute = h.mute; if (h.muted) muteBtn.style.opacity = ".4"; }
+
+  // Garage: car colours unlocked by total coins collected.
+  let garage = null;
+  function renderGarage(earned) {
+    if (!garage) return;
+    const g = garage.get();
+    const box = document.createElement("div");
+    box.className = "hr-garage";
+    const next = g.colors.find((c) => c.cost > g.bank);
+    box.innerHTML = `<div class="hr-label">${earned ? `<b>+${earned}</b> coins &middot; ` : ``}<b>${g.bank}</b> coins banked${next ? ` &middot; next colour at ${next.cost}` : ` &middot; all colours unlocked`}</div>
+      <div class="hr-swatches">${g.colors.map((c, i) => {
+        const locked = c.cost > g.bank;
+        return `<button class="hr-sw${i === g.selected ? " sel" : ""}${locked ? " lock" : ""}${g.fresh.includes(i) ? " new" : ""}" data-i="${i}" style="background:${c.css}" aria-label="${c.name}">${locked ? c.cost : ""}</button>`;
+      }).join("")}</div>`;
+    const pick = (e) => {
+      const b = e.target.closest("[data-i]");
+      e.stopPropagation();
+      if (e.type === "touchend") e.preventDefault();
+      if (!b) return;
+      const i = +b.dataset.i;
+      if (g.colors[i].cost > g.bank) return;
+      garage.pick(i);
+      box.querySelectorAll(".hr-sw").forEach((el) => el.classList.toggle("sel", +el.dataset.i === i));
+    };
+    box.addEventListener("click", pick);
+    box.addEventListener("touchend", pick, { passive: false });
+    card.insertBefore(box, card.lastElementChild);
+  }
+  function setGarage(api) { garage = api; }
 
   let cb = null, armAt = 0;
   const trigger = () => { if (cb && performance.now() >= armAt) { const f = cb; cb = null; screen.classList.remove("show"); f(); } };
@@ -383,7 +423,6 @@ export function createHud(root) {
     // needle: 0% -> -90deg, 100% -> +90deg
     const deg = -90 + speed01 * 180;
     needle.style.transform = `rotate(${deg}deg)`;
-    engine(speed01);
   }
 
   function getScores() {
@@ -403,6 +442,7 @@ export function createHud(root) {
       </div>
       ${best ? `<div class="hr-stat"><div class="hr-label">Your best</div><div class="hr-num best">${fmt(best)}</div></div>` : ``}
       <div class="hr-cta">${isTouch ? "Tap to drive" : "Press Space to drive"}</div>`;
+    renderGarage(0);
     screen.classList.add("show");
   }
   function showGameOver(score, onRestart, stats) {
@@ -438,11 +478,12 @@ export function createHud(root) {
       </div>
       <div class="hr-table">${rows}</div>
       <div class="hr-cta">${isTouch ? "Tap to go again" : "Press Space to go again"}</div>`;
+    renderGarage(st.coins || 0);
     card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
     screen.classList.add("show");
   }
   function hide() { screen.classList.remove("show"); setPlaying(true); }
 
   return { update, showStart, showGameOver, hide, engine, crash,
-    popup, toast, setCombo, setNitro, setMission, flash, setPlaying, setHandlers, isTouch };
+    popup, toast, setCombo, setNitro, setMission, flash, setPlaying, setHandlers, setGarage, isTouch };
 }
