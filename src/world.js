@@ -95,7 +95,6 @@ function makeSky() {
         // below the horizon: sink into dusky ground
         col = mix(col, vec3(0.07, 0.025, 0.06), smoothstep(0.0, -0.12, h));
         gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
@@ -133,7 +132,7 @@ function makeRidge({ radius, height, seed, top, base, order, dip }) {
   geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    vertexColors: true, fog: false, side: THREE.DoubleSide, depthWrite: false, depthTest: false,
+    vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide, depthWrite: false, depthTest: false,
   }));
   mesh.renderOrder = order;
   mesh.frustumCulled = false;
@@ -235,7 +234,7 @@ export function createWorld(scene, renderer, camera) {
   if (camera.far < 2000) { camera.far = 2000; camera.updateProjectionMatrix(); }
 
   // ----- lights -----
-  const hemi = new THREE.HemisphereLight(0xffb7a8, 0x42305a, 1.35);
+  const hemi = new THREE.HemisphereLight(0xffc2ae, 0x5a4478, 1.85);
   const sun = new THREE.DirectionalLight(0xffa05a, 2.4);
   const fill = new THREE.DirectionalLight(0x9a8cff, 0.85); // cool light from behind so the car's back isn't black
   scene.add(hemi, sun, sun.target, fill, fill.target);
@@ -401,6 +400,7 @@ export function createWorld(scene, renderer, camera) {
     poolMesh.setMatrixAt(i, dummy.matrix);
     poolMesh.instanceMatrix.needsUpdate = true;
   });
+  layers[layers.length - 1].mesh.castShadow = true;
   const glows = new THREE.Points(glowGeo, new THREE.PointsMaterial({
     map: glowTexture(), color: 0xffd9a0, size: 4.2, sizeAttenuation: true,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -503,7 +503,7 @@ export function createWorld(scene, renderer, camera) {
 
     // if someone else changed the fov, treat theirs as the new base
     if (Math.abs(camera.fov - setFov) > 0.001) baseFov = camera.fov;
-    const wanted = baseFov + rush * rush * 11;
+    const wanted = baseFov + rush * rush * 5; // gentle: main.js also pulls the camera back at speed
     if (Math.abs(wanted - camera.fov) > 0.001) {
       camera.fov = wanted;
       camera.updateProjectionMatrix();
