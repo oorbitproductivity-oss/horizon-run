@@ -1,6 +1,9 @@
 // World: sunset sky, sun, lights, fog, mountains, roadside scenery, speed effects.
 // Owner: Claude Sonnet 5.5. Everything is made in code, no external assets.
 import * as THREE from "three";
+import { createLandmarks, districtAt, inlet } from "./astro-route.js";
+import { createInletWater, updateSky } from "./astro-light.js";
+import { mesa, cactus, tower } from "./astro-biomes.js";
 
 const SUN_DIR = new THREE.Vector3(-0.07, 0.085, -1).normalize();
 const FOG_COLOR = 0xd9766a;
@@ -26,6 +29,7 @@ function makeSky() {
     uniforms: {
       sunDir: { value: SUN_DIR },
       time: { value: 0 },
+      night: { value: 0 },
       cTop: { value: new THREE.Color(0x141446) },
       cHigh: { value: new THREE.Color(0x433079) },
       cMid: { value: new THREE.Color(0xb04c80) },
@@ -40,7 +44,7 @@ function makeSky() {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 sunDir, cTop, cHigh, cMid, cLow, cHaze;
-      uniform float time;
+      uniform float time, night;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -61,18 +65,18 @@ function makeSky() {
 
         float s = max(dot(d, sunDir), 0.0);
         // wide warm glow around the sun
-        col += vec3(1.0, 0.36, 0.10) * pow(s, 10.0) * 0.45;
-        col += vec3(1.0, 0.55, 0.20) * pow(s, 90.0) * 0.55;
+        col += mix(vec3(1.0, 0.36, 0.10), vec3(.08,.14,.32), night) * pow(s, 10.0) * 0.45;
+        col += mix(vec3(1.0, 0.55, 0.20), vec3(.26,.35,.55), night) * pow(s, 90.0) * 0.55;
 
         // sun disc with soft retro bands near its bottom
         float ang = acos(min(dot(d, sunDir), 1.0));
-        float R = 0.098;
+        float R = mix(0.098, 0.042, night);
         float disc = 1.0 - smoothstep(R - 0.0025, R + 0.0015, ang);
         float rel = (d.y - sunDir.y) / R;
         float band = step(0.5, fract(rel * 5.5 - time * 0.12));
-        float cut = rel < -0.05 ? mix(1.0, band, smoothstep(-0.05, -0.35, rel)) : 1.0;
+        float cut = mix(1.0, band, (1.0 - smoothstep(-0.35, -0.05, rel)) * (1.0 - night));
         vec3 sunCol = mix(vec3(1.0, 0.18, 0.12), vec3(1.0, 0.92, 0.50), smoothstep(-0.9, 0.8, rel));
-        col = mix(col, sunCol, disc * cut);
+        col = mix(col, mix(sunCol, vec3(.82,.88,1.0), night), disc * cut);
 
         // streaky clouds, lit pink and orange from below
         if (h > 0.02 && h < 0.55) {
@@ -80,20 +84,21 @@ function makeSky() {
           float c = fbm(uv + vec2(fbm(uv * 0.7) * 1.4, 0.0));
           c = smoothstep(0.52, 0.80, c) * smoothstep(0.02, 0.09, h) * (1.0 - smoothstep(0.28, 0.55, h));
           vec3 cloudCol = mix(vec3(0.20, 0.07, 0.20), vec3(1.0, 0.45, 0.28), pow(s, 4.0) * 0.9 + 0.12);
-          col = mix(col, cloudCol, c * 0.8 * (1.0 - disc * 0.65));
+          col = mix(col, mix(cloudCol, cHigh, night * .91), c * 0.8 * (1.0 - disc * 0.65));
         }
 
         // first stars high up
-        if (h > 0.3) {
+        float starLine = mix(.3,.08,night);
+        if (h > starLine) {
           vec2 sp = vec2(atan(d.x, -d.z), h) * 170.0;
           float r = hash(floor(sp));
           float dotShape = 1.0 - smoothstep(0.05, 0.32, length(fract(sp) - 0.5));
           float tw = 0.7 + 0.3 * sin(time * 2.0 + r * 400.0);
-          col += step(0.986, r) * dotShape * tw * smoothstep(0.3, 0.65, h) * 0.9;
+          col += step(0.986, r) * dotShape * tw * smoothstep(starLine, starLine + .22, h) * 0.9;
         }
 
         // below the horizon: sink into dusky ground
-        col = mix(col, vec3(0.07, 0.025, 0.06), smoothstep(0.0, -0.12, h));
+        col = mix(col, vec3(0.07, 0.025, 0.06), 1.0 - smoothstep(-0.12, 0.0, h));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -286,6 +291,10 @@ export function createWorld(scene, renderer, camera) {
   terrain.frustumCulled = false;
   roadside.add(terrain);
   const grassA = new THREE.Color(0x6f5a3a), grassB = new THREE.Color(0x8d6240), verge = new THREE.Color(0x9a6a55);
+  const land = [
+    [0x807044, 0xa48956, 0xa57e62], [0xb47758, 0xcd9470, 0xb88575],
+    [0x45495f, 0x58596b, 0x777885], [0x668171, 0x81956f, 0xa79c83],
+  ].map(row => row.map(color => new THREE.Color(color)));
   let terrainFirst = null;
   function updateTerrain(carZ) {
     const first = Math.floor((-carZ - BEHIND - 16) / ROW_GAP);
@@ -297,11 +306,14 @@ export function createWorld(scene, renderer, camera) {
       const road = roadAt(z);
       // without the real road we can't know the hills ahead, so stay well underneath
       const base = road.y - (real ? 0.35 : 9);
+      const channel = inlet(-z);
+      const palette = land[districtAt(-z)];
+      grassA.copy(palette[0]); grassB.copy(palette[1]); verge.copy(palette[2]);
       for (let k = 0; k < OFFS.length; k++) {
         const o = OFFS[k], v = (j * OFFS.length + k) * 3;
         const far = Math.abs(o) > 100;
         tPos[v] = road.x + o;
-        tPos[v + 1] = base - (far ? (Math.abs(o) > 200 ? 20 : 6) : 0);
+        tPos[v + 1] = base - channel * (base + 13) - (far ? (Math.abs(o) > 200 ? 20 : 6) : 0);
         tPos[v + 2] = z;
         if (Math.abs(o) <= 8) tint.copy(verge);
         else tint.copy(grassA).lerp(grassB, rng(n * 97 + k)());
@@ -341,15 +353,19 @@ export function createWorld(scene, renderer, camera) {
     return info;
   }
 
+  const updateLandmarks = createLandmarks(scene, roadAt);
+  const updateWater = createInletWater(scene);
+
   // Scatter beside the road: dist = metres from road centre.
-  function scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink) {
+  function scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink, districts) {
     const r = rng(n * 31 + seed);
     const side = r() < 0.5 ? -1 : 1;
     const z = -n * spacing + (r() - 0.5) * spacing;
     const dist = minDist + r() ** 1.6 * spread;
     const s = minS + r() * (maxS - minS);
     const road = roadAt(z);
-    dummy.position.set(road.x + side * dist, road.y - sink * s, z);
+    const hidden = inlet(-z) > 0.15 || (districts & (1 << districtAt(-z))) === 0;
+    dummy.position.set(road.x + side * dist, road.y - sink * s - (hidden ? 160 : 0), z);
     dummy.rotation.set(0, r() * 6.28, 0);
     dummy.scale.set(s, s * (0.85 + r() * 0.35), s);
     dummy.updateMatrix();
@@ -357,13 +373,16 @@ export function createWorld(scene, renderer, camera) {
     mesh.setColorAt(i, tint.setScalar(0.8 + r() * 0.4));
   }
 
-  const scatterLayer = (geo, count, spacing, seed, minDist, spread, minS, maxS, sink) =>
-    addLayer(geo, count, spacing, (mesh, i, n) => scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink));
+  const scatterLayer = (geo, count, spacing, seed, minDist, spread, minS, maxS, sink, districts = 15) =>
+    addLayer(geo, count, spacing, (mesh, i, n) => scatter(mesh, i, n, spacing, seed, minDist, spread, minS, maxS, sink, districts));
 
-  scatterLayer(pineGeo(), 190, 3.1, 101, 13, 75, 0.7, 1.7, 0.15);
-  scatterLayer(oakGeo(), 80, 7.3, 202, 13, 60, 0.7, 1.35, 0.15);
-  scatterLayer(rockGeo(), 90, 6.2, 303, 11.5, 40, 0.35, 1.9, 0.25);
-  scatterLayer(grassGeo(), 420, 1.35, 404, 10.2, 22, 0.6, 1.4, 0.05);
+  scatterLayer(pineGeo(), 140, 4.3, 101, 14, 75, 0.7, 1.7, 0.15, 9);
+  scatterLayer(oakGeo(), 64, 9, 202, 14, 60, 0.7, 1.35, 0.15, 1);
+  scatterLayer(rockGeo(), 90, 6.2, 303, 13.5, 40, 0.35, 1.9, 0.25, 11);
+  scatterLayer(grassGeo(), 240, 2.4, 404, 12.2, 22, 0.6, 1.4, 0.05, 11);
+  scatterLayer(mesa(merge), 26, 23, 510, 34, 86, 0.85, 2, 0.01, 2);
+  scatterLayer(cactus(merge), 56, 10.8, 602, 14.5, 29, 0.7, 1.5, 0.07, 2);
+  scatterLayer(tower(merge), 48, 12.5, 703, 26, 72, 0.78, 2.2, 0.02, 4);
 
   // street lamps, alternating sides
   const LAMPS = 18, LAMP_GAP = 34;
@@ -455,7 +474,6 @@ export function createWorld(scene, renderer, camera) {
   scene.add(streaks);
 
   let time = 0, lastZ = null, hadRoad = false, rush = 0;
-  let baseFov = camera.fov, setFov = camera.fov;
 
   function update(dt, carState) {
     time += dt;
@@ -469,6 +487,9 @@ export function createWorld(scene, renderer, camera) {
     else roadside.position.set(x - lateral, y, 0);
     updateTerrain(z);
     updateScenery(z);
+    updateLandmarks(-z);
+    updateWater(-z, time);
+    updateSky(-z, sky, scene.fog, scene.background, hemi, sun, ridges);
 
     sky.material.uniforms.time.value = time;
     sky.position.copy(camera.position);
@@ -501,14 +522,6 @@ export function createWorld(scene, renderer, camera) {
       sGeo.attributes.position.needsUpdate = true;
     }
 
-    // if someone else changed the fov, treat theirs as the new base
-    if (Math.abs(camera.fov - setFov) > 0.001) baseFov = camera.fov;
-    const wanted = baseFov + rush * rush * 5; // gentle: main.js also pulls the camera back at speed
-    if (Math.abs(wanted - camera.fov) > 0.001) {
-      camera.fov = wanted;
-      camera.updateProjectionMatrix();
-    }
-    setFov = camera.fov;
   }
 
   return { update };
