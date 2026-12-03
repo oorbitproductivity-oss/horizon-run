@@ -4,6 +4,7 @@ import * as THREE from "three";
 // Hero sports car model (pure Three.js geometry + canvas textures) and arcade driving physics.
 
 const MAX_SPEED = 56.0;          // ~201.6 km/h (m/s)
+const BOOST_SPEED = 78;
 const OFFROAD_MAX_SPEED = 26.5;  // ~95 km/h on grass
 const BASE_ACCEL = 22.0;         // Punchy off-the-line launch
 const BRAKE_DECEL = 42.0;        // Strong arcade brakes
@@ -326,6 +327,27 @@ function buildCarModel() {
     bodyGroup.add(bore);
   }
 
+  // Two nested cones per exhaust bank: a narrow white-hot core inside a blue jet.
+  const jets = new THREE.Group();
+  const nozzle = new THREE.ConeGeometry(1, 1, 8, 1, true)
+    .translate(0, 0.5, 0).rotateX(Math.PI / 2);
+  const flame = (color) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const blue = flame(0x24adff), hot = flame(0xc9ffff);
+  for (const side of [-1, 1]) {
+    for (const core of [false, true]) {
+      const jet = new THREE.Mesh(nozzle, core ? hot : blue);
+      jet.position.x = side * 0.67;
+      jet.scale.set(core ? 0.12 : 0.18, core ? 0.08 : 0.14, core ? 0.85 : 1.65);
+      jets.add(jet);
+    }
+  }
+  jets.visible = false;
+  jets.position.set(0, 0.28, 2.24);
+  bodyGroup.add(jets);
+
   // Full-width LED Tail Light Bar + Outer Twin Pods
   const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.055, 0.07), tailLightMat);
   tailBar.position.set(0, 0.65, 2.18);
@@ -477,6 +499,7 @@ function buildCarModel() {
 
   return {
     root,
+    jets,
     bodyGroup,
     wheels,
     frontSteerPivots,
@@ -499,6 +522,7 @@ export function createCar(scene) {
     heading: 0,
     speed: 0,
     lateral: 0,
+    boost: false,
     crashed: false,
   };
 
@@ -549,6 +573,8 @@ export function createCar(scene) {
     model.bodyGroup.position.y = grassJitter + speedHum;
     model.bodyGroup.rotation.z = bodyRoll + offRoadAmount * 0.018 * Math.cos(rumblePhase * 1.4);
     model.bodyGroup.rotation.x = bodyPitch;
+    model.jets.visible = state.boost && !braking && !state.crashed;
+    model.jets.scale.z = 0.98 + 0.17 * Math.sin(rumblePhase * 1.6);
 
     // Front wheel steering angle
     const wheelSteerRad = -steerAngle * 0.42;
@@ -595,21 +621,22 @@ export function createCar(scene) {
 
     // --- Longitudinal Physics (Acceleration Curve, Braking, Grass Drag) ---
     const braking = Boolean(inp.down);
-    const accelerating = Boolean(inp.up) && !braking;
+    const accelerating = (inp.up || state.boost) && !braking;
     const speed01 = Math.min(1, state.speed / MAX_SPEED);
     let accelNorm = 0;
 
     if (accelerating) {
-      const effectiveMax = MAX_SPEED - offRoadAmount * (MAX_SPEED - OFFROAD_MAX_SPEED);
+      const top = state.boost ? BOOST_SPEED : MAX_SPEED;
+      const effectiveMax = top - offRoadAmount * (top - OFFROAD_MAX_SPEED);
       // Punchy low-end torque that tapers smoothly near top speed
       const torqueCurve = Math.max(0.18, 1.0 - 0.72 * speed01 * speed01);
-      const accel = BASE_ACCEL * torqueCurve * (1 - 0.42 * offRoadAmount);
+      const accel = (BASE_ACCEL * torqueCurve + (state.boost ? 49 : 0)) * (1 - 0.42 * offRoadAmount);
       if (state.speed < effectiveMax) {
         state.speed = Math.min(effectiveMax, state.speed + accel * step);
         accelNorm = torqueCurve;
       } else {
         // Above off-road speed cap on grass -> drag pulls speed back down
-        state.speed = Math.max(effectiveMax, state.speed - OFFROAD_DRAG * offRoadAmount * step);
+        state.speed = Math.max(effectiveMax, state.speed - (12 + OFFROAD_DRAG * offRoadAmount) * step);
       }
     } else if (braking) {
       state.speed = Math.max(0, state.speed - BRAKE_DECEL * step);
@@ -621,7 +648,7 @@ export function createCar(scene) {
 
     // --- Steering & Speed-Sensitive Lateral Physics ---
     const rawSteer = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    const steerRate = rawSteer !== 0 ? 10.0 : 12.5;
+    const steerRate = rawSteer !== 0 ? 15.0 : 22.0;
     steerAngle += (rawSteer - steerAngle) * (1 - Math.exp(-steerRate * step));
 
     // Compute road tangent & curvature before advancing so cornering feels connected
@@ -642,7 +669,8 @@ export function createCar(scene) {
     const maxLatSpeed = (10.8 + 4.4 * speed01) * lowSpeedFactor * gripFactor;
     const targetLatVel = steerAngle * maxLatSpeed + centrifugalPush * lowSpeedFactor;
 
-    const latGrip = 13.0 * gripFactor;
+    // Release catches a lane quickly; the tail still swings when reversing direction.
+    const latGrip = (rawSteer === 0 ? 22 : 14) * gripFactor;
     latVel += (targetLatVel - latVel) * (1 - Math.exp(-latGrip * step));
 
     // Advance car forward along -Z and laterally across road
@@ -682,6 +710,8 @@ export function createCar(scene) {
     state.heading = 0;
     state.speed = 0;
     state.lateral = 0;
+    state.boost = false;
+    model.jets.visible = false;
     state.crashed = false;
 
     steerAngle = 0;
