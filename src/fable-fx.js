@@ -214,3 +214,67 @@ export function createFx(scene, camera) {
     },
   };
 }
+
+// Neon checkpoint arch at every zone line, plus a glowing "YOUR BEST" line on the road.
+export function createGates(scene) {
+  function label(text, color) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 128;
+    const g = c.getContext("2d");
+    g.font = "900 italic 76px system-ui,Segoe UI,Arial,sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = color; g.shadowBlur = 24;
+    g.fillStyle = "#fff";
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    sprite.scale.set(13, 3.25, 1);
+    sprite.userData.draw = (t) => { g.clearRect(0, 0, 512, 128); g.fillText(t, 256, 66); g.fillText(t, 256, 66); tex.needsUpdate = true; };
+    sprite.userData.draw(text);
+    return sprite;
+  }
+  const neon = new THREE.MeshBasicMaterial({ color: 0x4fe8ff, fog: false });
+  const arch = new THREE.Group();
+  const pillarGeo = new THREE.BoxGeometry(0.5, 8, 0.5);
+  const left = new THREE.Mesh(pillarGeo, neon); left.position.set(-8.6, 4, 0);
+  const right = new THREE.Mesh(pillarGeo, neon); right.position.set(8.6, 4, 0);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(17.7, 0.5, 0.5), neon); beam.position.set(0, 8, 0);
+  const archLabel = label("ZONE 2", "#19b8ff"); archLabel.position.set(0, 10.2, 0);
+  arch.add(left, right, beam, archLabel);
+  arch.visible = false;
+  scene.add(arch);
+
+  const best = new THREE.Group();
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.6), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+  strip.rotation.x = -Math.PI / 2; strip.position.y = 0.2;
+  const bestLabel = label("YOUR BEST", "#ff9a00"); bestLabel.position.set(0, 4.2, 0);
+  best.add(strip, bestLabel);
+  best.visible = false;
+  scene.add(best);
+
+  let archZone = 0, bestDist = 0;
+  function put(group, road, z) {
+    const info = road.getInfo(z);
+    group.position.set(info.x, info.y, z);
+    group.rotation.y = info.heading || 0;
+  }
+  return {
+    // zone = the zone the player is in now; the arch stands at the start of the next one.
+    update(road, zone, zoneLength, time) {
+      if (zone !== archZone) {
+        archZone = zone;
+        archLabel.userData.draw("ZONE " + (zone + 1));
+        put(arch, road, -zone * zoneLength);
+        arch.visible = true;
+      }
+      strip.material.opacity = 0.6 + Math.sin(time * 6) * 0.25;
+    },
+    setBest(road, dist) {
+      bestDist = dist;
+      best.visible = dist > 150;
+      if (best.visible) put(best, road, -dist);
+    },
+    hideBest() { best.visible = false; },
+    get best() { return bestDist; },
+  };
+}

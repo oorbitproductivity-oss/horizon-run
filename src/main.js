@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createPickups, createFx } from "./fable-fx.js";
+import { createPickups, createFx, createGates } from "./fable-fx.js";
 import { createAudio } from "./fable-audio.js";
 
 const failures = [];
@@ -240,6 +240,9 @@ let bestDistance = 0;
 const audio = createAudio();
 const pickups = createPickups(scene);
 const fx = createFx(scene, camera);
+const gates = createGates(scene);
+function loadBestDistance() { try { return parseFloat(localStorage.getItem("hr2-bestdist") || "0") || 0; } catch (e) { return 0; } }
+let savedBestDistance = loadBestDistance();
 const NITRO_TIME = 3.6;      // seconds a full bar lasts
 const NITRO_MIN = 0.3;       // bar needed to fire
 const NITRO_WARP = 1.4;      // how much faster the car runs on nitro
@@ -247,7 +250,7 @@ const COMBO_TIME = 4.5;
 const ZONE_LENGTH = 1500;
 const run = {
   points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0, nitroOn: false, coins: 0, coinStreak: 0, coinStreakT: 0,
-  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0,
+  nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fov: 62, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0,
   mission: null, missionValue: 0, missionDoneT: 0,
 };
 const MISSIONS = [
@@ -296,7 +299,8 @@ function fireNitro() {
 }
 function resetRunState() {
   Object.assign(run, { points: 0, lastDist: 0, combo: 1, comboT: 0, bestCombo: 1, nitro: 0.5, nitroOn: false, coins: 0, coinStreak: 0,
-    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0 });
+    coinStreakT: 0, nearMisses: 0, smashed: 0, missions: 0, zone: 1, time: 0, shake: 0, fastT: 0, crashT: 0, hintT: 0, missionIndex: 0, missionDoneT: 0, graceT: 0, draftT: 0, beatBest: false, flameT: 0 });
+  gates.setBest(road, savedBestDistance);
   nextMission();
   pickups.reset();
   audio.nitro(false);
@@ -368,7 +372,33 @@ function gameplayStep(dt, result) {
   }
   if (run.nitroOn) {
     run.nitro -= dt / NITRO_TIME;
-    if (run.nitro <= 0) { run.nitro = 0; run.nitroOn = false; audio.nitro(false); }
+    if (run.nitro <= 0) { run.nitro = 0; run.nitroOn = false; run.graceT = 0.7; audio.nitro(false); }
+    // Blue flame out of the back of the car.
+    run.flameT -= dt;
+    if (run.flameT <= 0) {
+      run.flameT = 0.03;
+      const sin = Math.sin(state.heading || 0), cos = Math.cos(state.heading || 0);
+      fx.burst(state.x + sin * 2.3, state.y + 0.45, state.z + cos * 2.3, Math.random() < 0.5 ? 0x4fe8ff : 0xffffff, 3, 2.2, -state.speed * 0.55);
+    }
+  }
+  if (run.graceT > 0) run.graceT -= dt;
+
+  // Slipstream: sit right behind a car to charge nitro, then pull out late for the near miss.
+  if (result.draft && !run.nitroOn) {
+    run.draftT += dt;
+    run.nitro = Math.min(1, run.nitro + 0.11 * dt);
+    run.points += 80 * run.combo * dt;
+    if (run.combo > 1) run.comboT = Math.min(COMBO_TIME, run.comboT + dt);
+    if (run.draftT > 0.35 && run.draftT - dt <= 0.35) { call("HUD popup", hud, "popup", ["SLIPSTREAM", "charging nitro", "#4fe8ff", 0]); audio.draft(); }
+  } else if (run.draftT > 0) run.draftT = Math.max(0, run.draftT - dt * 3);
+
+  if (!run.beatBest && savedBestDistance > 150 && dist > savedBestDistance) {
+    run.beatBest = true;
+    run.points += 2000;
+    gates.hideBest();
+    call("HUD toast", hud, "toast", ["NEW RECORD", "furthest you have ever driven  +2000"]);
+    call("HUD flash", hud, "flash", [0.3, "#ffd23a"]);
+    audio.reward();
   }
   if (state.speed > 52) { run.fastT += dt; missionProgress("fast", run.fastT, true); } else run.fastT = 0;
   if (run.missionDoneT > 0) { run.missionDoneT -= dt; if (run.missionDoneT <= 0) nextMission(); }
@@ -443,6 +473,10 @@ function crash() {
 }
 function finishCrash() {
   gameState = "crashed";
+  if (bestDistance > savedBestDistance) {
+    savedBestDistance = bestDistance;
+    try { localStorage.setItem("hr2-bestdist", String(Math.floor(bestDistance))); } catch (e) {}
+  }
   call("HUD game over", hud, "showGameOver", [score, resetRun, {
     distance: bestDistance, nearMisses: run.nearMisses, bestCombo: run.bestCombo, coins: run.coins,
     smashed: run.smashed, missions: run.missions, medal: medalFor(score),
@@ -510,7 +544,7 @@ function physicsStep(dt) {
   if (gameState !== "playing") return;
   // Nitro runs the car's own physics a little faster, so it works with any car.js.
   call("car update", car, "update", [run.nitroOn ? dt * NITRO_WARP : dt, input, road]);
-  trafficOpts.smash = run.nitroOn;
+  trafficOpts.smash = run.nitroOn || run.graceT > 0;
   const result = call("traffic update", traffic, "update", [dt, car.state, road, trafficOpts], { hit: false });
   bestDistance = Math.max(bestDistance, Math.max(0, -(car.state.z || 0)));
   try { gameplayStep(dt, result || {}); } catch (error) { reportFailure("gameplay", error); score = Math.floor(bestDistance); }
@@ -537,6 +571,7 @@ renderer.setAnimationLoop((time) => {
   const drive01 = THREE.MathUtils.clamp((car.state.speed || 0) / 56, 0, 1);
   fx.update(frameDt, (car.state.speed || 0) * kmhScale, playing ? Math.max(0, drive01 - 0.55) / 0.45 : 0, run.nitroOn);
   audio.intensity(playing ? Math.min(1, drive01 * 0.45 + (run.combo - 1) * 0.07 + (run.nitroOn ? 0.4 : 0)) : 0.2);
+  gates.update(road, run.zone, ZONE_LENGTH, time / 1000);
   call("HUD combo", hud, "setCombo", [run.combo, run.combo > 1 ? Math.max(0, run.comboT / COMBO_TIME) : 0]);
   call("HUD nitro", hud, "setNitro", [run.nitro, run.nitroOn, run.nitro >= NITRO_MIN]);
   if (run.mission && run.missionDoneT <= 0) call("HUD mission", hud, "setMission", [run.mission.text, Math.min(1, run.missionValue / run.mission.goal), false]);

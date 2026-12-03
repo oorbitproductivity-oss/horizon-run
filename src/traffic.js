@@ -62,7 +62,7 @@ const MAT = {
 };
 
 const FALLBACK = { x: 0, y: 0, heading: 0, width: 14 };
-const result = { hit: false, nearMiss: 0, nearClose: false, nearSide: 0, smashed: 0, fxX: 0, fxY: 0, fxZ: 0 };
+const result = { hit: false, nearMiss: 0, nearClose: false, nearSide: 0, smashed: 0, draft: false, fxX: 0, fxY: 0, fxZ: 0 };
 
 function mesh(parent, geometry, material, x, y, z) {
   const m = new THREE.Mesh(geometry, material);
@@ -536,6 +536,7 @@ export function createTraffic(scene) {
     result.nearMiss = 0;
     result.nearClose = false;
     result.smashed = 0;
+    result.draft = false;
     for (let i = active.length - 1; i >= 0; i--) {
       const v = active[i];
       pose(v, road);
@@ -545,6 +546,9 @@ export function createTraffic(scene) {
         else if (!hit) { hit = true; fling(v, i, carSpeed, playerLat, 0.45); }
         continue;
       }
+      // Slipstream: tucked in close behind a vehicle in the same lane.
+      const behind = carZ - v.z - PLAYER_HALF_Z - v.halfZ;
+      if (behind > 0 && behind < 15 && Math.abs(playerLat - v.lateral) < 1.25 && carSpeed > 14) result.draft = true;
       // Near miss: the player overtakes this vehicle with a thin side gap.
       if (!v.passed && carZ < v.z) {
         v.passed = true;

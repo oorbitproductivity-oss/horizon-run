@@ -141,6 +141,11 @@ export function createAudio() {
       const t = ctx.currentTime;
       [0, 4, 7, 12].forEach((n, i) => tone("triangle", hz(72 + n), hz(72 + n), t + i * 0.07, 0.22, 0.24));
     },
+    draft() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      noise(t, 0.5, 0.2, 700, 2).frequency.exponentialRampToValueAtTime(2600, t + 0.45);
+    },
     comboLost() {
       if (!ctx) return;
       tone("triangle", 420, 180, ctx.currentTime, 0.3, 0.14);
