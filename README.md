@@ -9,6 +9,7 @@ An endless sunset driving game, built in a browser with three.js, by **six diffe
 ## Controls
 - Arrow keys or WASD: steer, speed up, brake
 - Space or Enter: start / restart
+- On a phone: tap to start, hold to drive, hold the left or right side of the screen to steer (touch controls were added after the swarm finished)
 - Dodge the traffic. Your score is how far you get.
 
 ## Who built what

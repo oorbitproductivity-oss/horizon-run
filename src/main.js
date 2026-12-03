@@ -200,6 +200,23 @@ addEventListener("keyup", (event) => {
   input[action] = false;
 }, { passive: false });
 addEventListener("blur", clearInput);
+
+// Touch controls (added after the swarm, so phone players can drive):
+// hold anywhere to accelerate; hold the left or right third of the screen to steer.
+document.body.style.touchAction = "none";
+const touches = new Map();
+function applyTouches() {
+  if (!touches.size) { clearInput(); return; }
+  input.up = true; input.down = false;
+  input.left = input.right = false;
+  for (const x of touches.values()) {
+    if (x < innerWidth / 3) input.left = true;
+    else if (x > innerWidth * 2 / 3) input.right = true;
+  }
+}
+addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; touches.set(e.pointerId, e.clientX); applyTouches(); });
+addEventListener("pointermove", (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, e.clientX); applyTouches(); });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => { if (touches.delete(e.pointerId)) applyTouches(); });
 document.addEventListener("visibilitychange", () => {
   clearInput();
   lastTime = performance.now();
