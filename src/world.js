@@ -259,6 +259,60 @@ export function createWorld(scene, renderer, camera) {
   floor.frustumCulled = false;
   scene.add(floor);
 
+  // Everything that lives beside the road. Without window.__road the whole group slides
+  // with the road centre at the car, so nothing nearby ever ends up on the asphalt.
+  const roadside = new THREE.Group();
+  scene.add(roadside);
+
+  // ----- land beside the road: a ribbon that bends and rolls with it -----
+  const OFFS = [-330, -150, -95, -45, -18, -8, 0, 8, 18, 45, 95, 150, 330];
+  const ROWS = 84, ROW_GAP = 8;
+  const tPos = new Float32Array(ROWS * OFFS.length * 3);
+  const tCol = new Float32Array(ROWS * OFFS.length * 3);
+  const tIdx = [];
+  for (let j = 0; j < ROWS - 1; j++) {
+    for (let k = 0; k < OFFS.length - 1; k++) {
+      const a = j * OFFS.length + k, b = a + 1, c = a + OFFS.length, d = c + 1;
+      tIdx.push(a, b, c, b, d, c);
+    }
+  }
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3).setUsage(THREE.DynamicDrawUsage));
+  tGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3).setUsage(THREE.DynamicDrawUsage));
+  tGeo.setIndex(tIdx);
+  const normals = new Float32Array(tPos.length);
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+  tGeo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  const terrain = new THREE.Mesh(tGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  terrain.frustumCulled = false;
+  roadside.add(terrain);
+  const grassA = new THREE.Color(0x6f5a3a), grassB = new THREE.Color(0x8d6240), verge = new THREE.Color(0x9a6a55);
+  let terrainFirst = null;
+  function updateTerrain(carZ) {
+    const first = Math.floor((-carZ - BEHIND - 16) / ROW_GAP);
+    if (first === terrainFirst) return;
+    terrainFirst = first;
+    const real = !!globalThis.__road;
+    for (let j = 0; j < ROWS; j++) {
+      const n = first + j, z = -n * ROW_GAP;
+      const road = roadAt(z);
+      // without the real road we can't know the hills ahead, so stay well underneath
+      const base = road.y - (real ? 0.35 : 9);
+      for (let k = 0; k < OFFS.length; k++) {
+        const o = OFFS[k], v = (j * OFFS.length + k) * 3;
+        const far = Math.abs(o) > 100;
+        tPos[v] = road.x + o;
+        tPos[v + 1] = base - (far ? (Math.abs(o) > 200 ? 20 : 6) : 0);
+        tPos[v + 2] = z;
+        if (Math.abs(o) <= 8) tint.copy(verge);
+        else tint.copy(grassA).lerp(grassB, rng(n * 97 + k)());
+        tCol[v] = tint.r; tCol[v + 1] = tint.g; tCol[v + 2] = tint.b;
+      }
+    }
+    tGeo.attributes.position.needsUpdate = true;
+    tGeo.attributes.color.needsUpdate = true;
+  }
+
   // ----- roadside scenery (instanced and recycled) -----
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const dummy = new THREE.Object3D();
@@ -270,13 +324,12 @@ export function createWorld(scene, renderer, camera) {
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < count; i++) mesh.setColorAt(i, tint.setScalar(1));
-    scene.add(mesh);
+    roadside.add(mesh);
     layers.push({ mesh, count, spacing, place, slots: new Array(count).fill(null), first: null });
     return mesh;
   }
 
   // Road centre at z. Uses window.__road when main.js shares it, otherwise guesses from the car.
-  let fallbackX = 0, fallbackY = 0;
   const info = { x: 0, y: 0, heading: 0, width: 14 };
   function roadAt(z) {
     const road = globalThis.__road;
@@ -284,7 +337,7 @@ export function createWorld(scene, renderer, camera) {
       const r = road.getInfo(z);
       info.x = r.x; info.y = r.y; info.heading = r.heading || 0; info.width = r.width || 14;
     } else {
-      info.x = fallbackX; info.y = fallbackY; info.heading = 0; info.width = 14;
+      info.x = 0; info.y = 0; info.heading = 0; info.width = 14;
     }
     return info;
   }
@@ -327,7 +380,7 @@ export function createWorld(scene, renderer, camera) {
     LAMPS,
   );
   poolMesh.frustumCulled = false;
-  scene.add(poolMesh);
+  roadside.add(poolMesh);
   addLayer(lampGeo(), LAMPS, LAMP_GAP, (mesh, i, n) => {
     const side = n & 1 ? -1 : 1;
     const z = -n * LAMP_GAP;
@@ -353,7 +406,7 @@ export function createWorld(scene, renderer, camera) {
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   glows.frustumCulled = false;
-  scene.add(glows);
+  roadside.add(glows);
 
   function updateScenery(carZ) {
     for (const L of layers) {
@@ -376,17 +429,18 @@ export function createWorld(scene, renderer, camera) {
   }
   function resetScenery() {
     for (const L of layers) { L.first = null; L.slots.fill(null); }
+    terrainFirst = null;
   }
 
   // ----- wind streaks -----
-  const STREAKS = 110;
+  const STREAKS = 90;
   const sPos = new Float32Array(STREAKS * 6);
   const sCol = new Float32Array(STREAKS * 6);
   const streak = [];
   const sr = rng(999);
   for (let i = 0; i < STREAKS; i++) {
-    const a = sr() * Math.PI * 2, rad = 4.5 + sr() * 9;
-    streak.push({ x: Math.cos(a) * rad, y: Math.abs(Math.sin(a)) * rad * 0.65 + 0.4, z: -sr() * 70, len: 0.6 + sr() });
+    const a = sr() * Math.PI * 2, rad = 5.5 + sr() * 9;
+    streak.push({ x: Math.cos(a) * rad, y: Math.abs(Math.sin(a)) * rad * 0.65 + 0.4, z: -sr() * 70, len: 0.35 + sr() * 0.6 });
     sCol.set([1.0, 0.82, 0.66, 0, 0, 0], i * 6); // bright head, fading tail
   }
   const sGeo = new THREE.BufferGeometry();
@@ -406,12 +460,14 @@ export function createWorld(scene, renderer, camera) {
   function update(dt, carState) {
     time += dt;
     const { x = 0, y = 0, z = 0, speed = 0, lateral = 0 } = carState;
-    fallbackX = x - lateral; fallbackY = y;
 
     // rebuild scenery after a restart, or once the real road becomes available
     const hasRoad = !!globalThis.__road;
     if ((lastZ !== null && z > lastZ + 30) || hasRoad !== hadRoad) resetScenery();
     lastZ = z; hadRoad = hasRoad;
+    if (hasRoad) roadside.position.set(0, 0, 0);
+    else roadside.position.set(x - lateral, y, 0);
+    updateTerrain(z);
     updateScenery(z);
 
     sky.material.uniforms.time.value = time;
@@ -429,7 +485,7 @@ export function createWorld(scene, renderer, camera) {
     rush += (target - rush) * Math.min(1, dt * 4);
     streaks.visible = rush > 0.02;
     if (streaks.visible) {
-      sMat.opacity = rush * 0.65;
+      sMat.opacity = rush * rush * 0.38;
       streaks.position.set(x, y, z);
       const move = (speed * 1.7 + 10) * dt;
       for (let i = 0; i < STREAKS; i++) {
@@ -440,7 +496,7 @@ export function createWorld(scene, renderer, camera) {
         sPos[k] = sPos[k + 3] = s.x;
         sPos[k + 1] = sPos[k + 4] = s.y;
         sPos[k + 2] = s.z;
-        sPos[k + 5] = s.z - s.len * (1 + rush * 4);
+        sPos[k + 5] = s.z - s.len * (1 + rush * 3);
       }
       sGeo.attributes.position.needsUpdate = true;
     }
